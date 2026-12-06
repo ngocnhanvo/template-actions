@@ -52,14 +52,18 @@ jobs:
           test ! -e source-php/wp-content/plugins/esc-cocart-integration/esc-cocart-integration.php
 
   astro-source:
-    name: Astro unit and removed-bar contracts
+    name: Astro ${{ matrix.astro_ref }} unit and removed-bar contracts
     runs-on: ubuntu-latest
     timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        astro_ref: [master, github]
     steps:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-astro
-          ref: master
+          ref: ${{ matrix.astro_ref }}
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source-astro
           persist-credentials: false
