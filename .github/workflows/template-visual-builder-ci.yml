@@ -10,8 +10,13 @@ permissions:
   contents: read
 jobs:
   preview-browser:
+    name: Preview browser contract (${{ matrix.astro_ref }})
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        astro_ref: [master, github]
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
       options: --ipc=host
@@ -24,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-astro
-          ref: master
+          ref: ${{ matrix.astro_ref }}
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source-astro
           persist-credentials: false
@@ -55,6 +60,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: template-visual-builder-preview-contract
+          name: template-visual-builder-preview-contract-${{ matrix.astro_ref }}
           path: artifacts/visual-builder
           if-no-files-found: ignore
