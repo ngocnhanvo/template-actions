@@ -46,6 +46,7 @@ jobs:
           php -l source-php/wp-content/plugins/esc-visual-builder/esc-visual-builder.php
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/change-index.php
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/text-editor-ui.php
           php -l source-php/wp-content/plugins/esc-visual-builder/includes/image-editor-ui.php
           php -l source-php/wp-content/plugins/github-trigger/vcs-build-trigger.php
@@ -59,6 +60,9 @@ jobs:
           php source-php/tests/template-agent-material.test.php
           php source-php/wp-content/mu-plugins/tests/esc-agent-product-spec-regression.php
           php source-php/wp-content/mu-plugins/tests/esc-agent-product-compare-regression.php
+          grep -q 'expected_row_hash' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
+          grep -q 'item_product_readonly' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
+          grep -q 'update-item' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
           php source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
           test ! -e source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductConstructionKnowledgeResolver.php
           test ! -e source-php/esc-tool/template.sql.gz
