@@ -100,7 +100,7 @@ jobs:
         run: |
           set -euo pipefail
           set +x
-          # Sitemap is generated from WordPress source during the Astro build.
+          # WordPress publishes complete sitemap XML. The Astro build only copies it.
           # Never read the currently deployed sitemap or its revision here.
           python3 actions-hub/scripts/template-remote-unzip.py manifest
       # GitHub-hosted runners are ephemeral: reuse downloaded packages
@@ -179,8 +179,8 @@ jobs:
           test ! -e deploy/index.html
           test ! -e deploy/_astro
           # Apache serves these public metadata files from document-root.
-          # Astro has already converted WordPress source data to the frontend
-          # origin during this build, so package the generated files every time.
+          # Package WordPress sitemap XML exactly as copied by Astro, with the
+          # frontend origin already set by WordPress.
           python3 - <<'PY'
           import os
           from pathlib import Path
@@ -193,16 +193,16 @@ jobs:
           for name in ("sitemap.xml", "robots.txt", "llms.txt"):
               compiled = root / "client" / name
               if not compiled.is_file():
-                  raise RuntimeError("Missing Astro SEO output: " + name)
+                  raise RuntimeError("Missing WordPress SEO artifact: " + name)
               raw = compiled.read_bytes()
               if not raw:
-                  raise RuntimeError("Empty Astro SEO output: " + name)
+                  raise RuntimeError("Empty WordPress SEO artifact: " + name)
               published[name] = raw
 
           try:
               xmlroot = ET.fromstring(published["sitemap.xml"])
           except ET.ParseError as e:
-              raise RuntimeError("Invalid generated sitemap XML: " + str(e))
+              raise RuntimeError("Invalid WordPress sitemap XML: " + str(e))
           ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
           if xmlroot.tag != ns + "urlset":
               raise RuntimeError("Invalid sitemap namespace")
@@ -221,7 +221,7 @@ jobs:
 
           for name, data in published.items():
               (root / name).write_bytes(data)
-          print("PASS: Astro SEO files generated from WordPress source and packaged for production")
+          print("PASS: WordPress sitemap XML copied unchanged and SEO files packaged for production")
           PY
           echo "$(date +%s)" > deploy/pm2-reload.txt
           python3 - <<'PY'
@@ -257,7 +257,7 @@ jobs:
                   raise RuntimeError('Duplicate application assets outside client/ are forbidden')
               for static in ('sitemap.xml','robots.txt','llms.txt'):
                   if static not in names or ('client/' + static) not in names:
-                      raise RuntimeError('Missing generated SEO file: ' + static)
+                      raise RuntimeError('Missing WordPress SEO file: ' + static)
                   if z.read(static) != z.read('client/' + static):
                       raise RuntimeError('SEO root/client copies differ: ' + static)
               if 'template-image-delta.json' in names:

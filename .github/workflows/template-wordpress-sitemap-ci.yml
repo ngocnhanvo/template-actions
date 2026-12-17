@@ -1,0 +1,72 @@
+name: Template WordPress sitemap contract (no deployment)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/template-wordpress-sitemap-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 4cf3039310d933ebf5d5faeb12820a30712d7045
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: php
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: 0b207cb188601d407efecc1c238d815b553ea214
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: astro
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          package_json_file: astro/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: astro/pnpm-lock.yaml
+      - name: WordPress source contract
+        run: |
+          set -euo pipefail
+          php -l php/wp-content/mu-plugins/esc-seo-files.php
+          php php/tests/wordpress-sitemap-source.test.php
+          php php/tests/template-tenant-isolation.test.php
+          php php/tests/wordpress-sitemap-source.test.php --fixtures > "$RUNNER_TEMP/template-wp-sitemap-fixtures.json"
+      - name: Astro consumes exactly the XML PHP generated
+        working-directory: astro
+        env:
+          WC_URL_CLIENT: https://frontend.example.com
+        run: |
+          set -euo pipefail
+          test ! -e public/sitemap.xml
+          ! grep -q 'combinePortableSitemap' scripts/sync-seo-files.mjs
+          node --input-type=module <<'JS'
+          import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+          import { join } from "node:path";
+          import { syncSeoFiles } from "./scripts/sync-seo-files.mjs";
+          const fixtures = JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, "template-wp-sitemap-fixtures.json"), "utf8"));
+          for (const [name, fixture] of Object.entries(fixtures)) {
+            const out = mkdtempSync(join(process.env.RUNNER_TEMP, "template-sitemap-"));
+            try {
+              await syncSeoFiles({ distDir: out, wpUrl: "https://wp.example.com", fetchImpl: async () => Response.json(fixture) });
+              const result = readFileSync(join(out, "sitemap.xml"), "utf8");
+              if (result !== fixture.sitemap.xml) throw new Error("Sitemap bytes changed: " + name);
+              console.log(name + " exact WordPress XML PASS");
+            } finally { rmSync(out, { force: true, recursive: true }); }
+          }
+          JS
+      - name: Astro source regressions
+        working-directory: astro
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test:run
