@@ -100,6 +100,15 @@ jobs:
       - name: Run full source unit suite (no Astro build)
         working-directory: source-astro
         run: pnpm test:run
+      - name: Verify retired product catalog and SSR
+        if: matrix.astro_ref == 'master'
+        working-directory: source-astro
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test ! -e src/astro/pages/ProductsPage.astro
+          test -s src/astro/pages/ProductsSSRPage.astro
       - name: Verify obsolete contact-bar source is completely removed
         shell: bash
         run: |
