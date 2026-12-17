@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-astro
-          ref: aa80d9833e2cb4d5e5285dc1e761089e27a03a7f
+          ref: 5cc352f9990e1b755fbcdc43af7dc5f1ddebc919
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
       - uses: pnpm/action-setup@v4
