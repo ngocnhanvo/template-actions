@@ -1,27 +1,27 @@
 {
   "version": 1,
   "id": "chatbox-runtime-qa",
-  "status": "active",
-  "goal": "Nghiệm thu Chatbox Template trên staging trước khi kết luận runtime PASS.",
-  "scope": "Chatbox Astro và Agent WordPress của Template; không deploy production, không ghi dữ liệu khách hàng.",
+  "status": "blocked",
+  "goal": "Nghiệm thu Chatbox Template với WordPress và model thật trên staging đã được xác nhận.",
+  "scope": "Chỉ Astro/WordPress của Template và dữ liệu thử. Không lấy URL production thay cho staging, không kích hoạt deploy.",
   "repositories": {
     "ngocnhanvo/template-astro": {
       "branch": "master",
-      "sha": "90976e6e93d9839e6eb8c83a4ff5854eac3a0263"
+      "sha": "1a954deb6da0df724b53f933f85aae163b10a7d5"
     },
     "ngocnhanvo/template-php": {
       "branch": "master",
-      "sha": "f9cbc093b720a63fbedbf5ac0fbbb95b21e6a801"
+      "sha": "d82a5d4d77e5b3e8ac9b1967478fc3314603e79c"
     }
   },
   "decisions": [
     {
-      "decision": "Giữ kết quả source regression lịch sử tách khỏi QA runtime",
-      "reason": "Run https://github.com/ngocnhanvo/template-actions/actions/runs/49985090706 có ba job source thành công, nhưng checkpoint này không xác nhận cả hai SHA checkout của run đó."
+      "decision": "Giữ tuyến stream trực tiếp và fallback WordPress cũ có điều kiện.",
+      "reason": "SSE không gửi lại lượt ngắt giữa chừng; chỉ đi JSON nếu WordPress xác nhận route chưa tồn tại. Model không stream trả kết quả ở done."
     },
     {
-      "decision": "Không gọi SSE sau khi WordPress trả xong là token streaming",
-      "reason": "Đây là khác biệt cần xác minh bằng timeline event ở môi trường chạy, không thể khẳng định bằng kiểm tra source."
+      "decision": "Nghiệm thu cô lập trước, staging riêng.",
+      "reason": "17 test Astro cục bộ, PHP 8.3 mô phỏng và Chromium với SSE giả đã PASS. Chưa có bằng chứng từ WordPress hoặc provider thật."
     }
   ],
   "checks": {
@@ -29,7 +29,7 @@
       "status": "not_tested"
     },
     "staging": {
-      "status": "not_tested"
+      "status": "blocked"
     },
     "deployment": {
       "status": "not_applicable"
@@ -38,6 +38,8 @@
       "status": "not_applicable"
     }
   },
-  "blockers": [],
-  "next_step": "Xác định URL staging Template và SHA đang chạy, sau đó mở Chatbox trên mobile và ghi lại thời điểm event SSE đầu tiên so với lúc phản hồi WordPress hoàn tất."
+  "blockers": [
+    "Chưa xác nhận URL frontend/backend staging hoặc SHA chạy ở staging; cấu hình Project cung cấp URL production."
+  ],
+  "next_step": "Xác nhận cặp URL và SHA staging Template; đo baseline và candidate bằng checklist docs/chatbox-qa.md trước khi đánh giá runtime."
 }

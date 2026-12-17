@@ -1,0 +1,86 @@
+name: Template Chatbox contracts (NO BUILD OR DEPLOY)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/template-chatbox-ci.yml'
+      - 'scripts/template-chatbox-browser.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Chatbox Astro and PHP source contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-astro
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-php
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: source-astro/pnpm-lock.yaml
+      - name: Record exact source and run Astro tests
+        working-directory: source-astro
+        run: |
+          printf "Astro SHA: `%s`\n" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          pnpm install --frozen-lockfile
+          pnpm test:run
+      - name: Record exact source and run isolated PHP checks
+        working-directory: source-php
+        run: |
+          printf "PHP SHA: `%s`\n" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          php -l wp-content/mu-plugins/esc-agent.php
+          php wp-content/mu-plugins/tests/esc-agent-product-spec-regression.php
+          php wp-content/mu-plugins/tests/esc-agent-product-compare-regression.php
+          php tests/template-agent-material.test.php
+          php tests/template-agent-stream.test.php
+  browser:
+    name: Offline Chromium Chatbox contracts (synthetic)
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-astro
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install driver matching preinstalled Chromium
+        run: npm install --prefix .qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Run the isolated mobile Chatbox contract
+        run: node scripts/template-chatbox-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: template-chatbox-synthetic-evidence
+          path: artifacts/chatbox
+          if-no-files-found: ignore
