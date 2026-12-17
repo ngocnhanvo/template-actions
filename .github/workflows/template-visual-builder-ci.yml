@@ -5,11 +5,45 @@ on:
     paths:
       - '.github/workflows/template-visual-builder-ci.yml'
       - 'scripts/template-visual-builder-browser.mjs'
+      - 'scripts/template-visual-builder-save-browser.mjs'
+      - 'tests/template-visual-builder-save-readback.php'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  cms-readback-fixture:
+    name: Visual Builder save/readback (isolated WP fixture)
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    outputs:
+      php_sha: ${{ steps.readback.outputs.php_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-php
+          persist-credentials: false
+      - name: Verify real PHP callbacks against disposable CMS doubles
+        id: readback
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/visual-builder-source
+          php_sha="$(git -C source-php rev-parse HEAD)"
+          printf 'php_sha=%s\n' "$php_sha" >> "$GITHUB_OUTPUT"
+          PHP_SOURCE_SHA="$php_sha" php tests/template-visual-builder-save-readback.php > artifacts/visual-builder-source/readback.json
+          php -r '$e=json_decode(file_get_contents("artifacts/visual-builder-source/readback.json"),true,512,JSON_THROW_ON_ERROR); if (($e["status"] ?? "") !== "PASS") exit(1); echo "TEMPLATE_VB_CMS_SAVE_READBACK=PASS\n";'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: template-visual-builder-disposable-readback
+          path: artifacts/visual-builder-source/readback.json
+          if-no-files-found: error
   preview-browser:
+    needs: cms-readback-fixture
     name: Preview browser contract (${{ matrix.astro_ref }})
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -37,7 +71,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-php
-          ref: master
+          ref: ${{ needs.cms-readback-fixture.outputs.php_sha }}
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source-php
           persist-credentials: false
@@ -53,6 +87,18 @@ jobs:
         run: npm install --prefix .qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund --prefer-offline playwright@1.64.0 typescript@5.8.3
       - name: Exercise actual preview guards in Chromium
         run: node scripts/template-visual-builder-browser.mjs
+        env:
+          ASTRO_SOURCE: source-astro
+          PHP_SOURCE: source-php
+      - name: Download independent CMS readback
+        if: matrix.astro_ref == 'master'
+        uses: actions/download-artifact@v4
+        with:
+          name: template-visual-builder-disposable-readback
+          path: artifacts/visual-builder-source
+      - name: Verify saved values in the actual Preview message adapter
+        if: matrix.astro_ref == 'master'
+        run: node scripts/template-visual-builder-save-browser.mjs
         env:
           ASTRO_SOURCE: source-astro
           PHP_SOURCE: source-php

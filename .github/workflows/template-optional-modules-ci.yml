@@ -1,0 +1,40 @@
+name: Template optional module contracts (NO BUILD OR DEPLOY)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/template-optional-modules-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: Template editorial AI and build diagnostics source contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-php
+          persist-credentials: false
+      - name: Identify exact PHP source and lint opt-in modules
+        working-directory: source-php
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          printf "PHP SHA: `%s`\n" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          php -l wp-content/mu-plugins/template-editorial-ai.php
+          php -l wp-content/plugins/github-trigger/vcs-build-trigger.php
+          find wp-content/mu-plugins/template-editorial-ai -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+      - name: Run mock WordPress contracts without service credentials
+        working-directory: source-php
+        run: |
+          set -euo pipefail
+          php tests/template-editorial-ai.test.php
+          php tests/template-build-diagnostics.test.php
+          php tests/template-esc-table-dependencies.test.php

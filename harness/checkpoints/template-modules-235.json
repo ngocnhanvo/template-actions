@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "template-modules-235",
+  "status": "blocked",
+  "goal": "Xác minh QA Visual Builder, AI biên tập mặc định tắt, chẩn đoán Full Build và phụ thuộc Product/Post của Template.",
+  "scope": "Template source và fixture cô lập. Không dùng dữ liệu ESC.vn, không gọi production/LLM thật, không deploy hoặc bật Mini.",
+  "repositories": {
+    "ngocnhanvo/template-astro": {
+      "branch": "master",
+      "sha": "1a954deb6da0df724b53f933f85aae163b10a7d5"
+    },
+    "ngocnhanvo/template-php": {
+      "branch": "master",
+      "sha": "9a6ab46b7a7434523da9065548d98be47d2c8ead"
+    }
+  },
+  "decisions": [
+    {
+      "decision": "WordPress thật cần một lần nghiệm thu staging riêng.",
+      "reason": "Local PHP và Chromium fixture desktop/mobile đã PASS; không có bằng chứng lưu hoặc cấp quyền trên WordPress thật."
+    },
+    {
+      "decision": "Giữ module AI biên tập và chẩn đoán phụ thuộc ở trạng thái mặc định tắt.",
+      "reason": "Chỉ cấu hình riêng tại tenant có quyền và dùng gói PHP được duyệt. Chẩn đoán Full Build chỉ đọc theo yêu cầu quản trị; Mini không có đường chạy."
+    }
+  ],
+  "checks": {
+    "source": {
+      "status": "not_tested"
+    },
+    "staging": {
+      "status": "blocked"
+    },
+    "deployment": {
+      "status": "not_applicable"
+    },
+    "live": {
+      "status": "not_applicable"
+    }
+  },
+  "blockers": [
+    "Chưa có frontend/WordPress staging đã xác nhận, gói PHP thử tách riêng và tài khoản kiểm thử cho các quyền editor/admin."
+  ],
+  "next_step": "Xác nhận site staging Template và gói PHP thử, rồi nghiệm thu lưu/Preview Builder, kích hoạt AI cho hai vai trò và kiểm tra chỉ đọc số liệu build theo docs."
+}
