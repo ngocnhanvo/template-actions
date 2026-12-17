@@ -37,6 +37,7 @@ jobs:
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductBrowseFollowUpResolver.php
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductClassificationResolver.php
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Skills/ProductDetailSkill.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Skills/ProductCompareSkill.php
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductSpecExtractor.php
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/Context.php
@@ -57,6 +58,7 @@ jobs:
           php source-php/tests/template-tenant-isolation.test.php
           php source-php/tests/template-agent-material.test.php
           php source-php/wp-content/mu-plugins/tests/esc-agent-product-spec-regression.php
+          php source-php/wp-content/mu-plugins/tests/esc-agent-product-compare-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
           test ! -e source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductConstructionKnowledgeResolver.php
           test ! -e source-php/esc-tool/template.sql.gz
