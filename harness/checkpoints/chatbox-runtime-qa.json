@@ -26,7 +26,13 @@
   ],
   "checks": {
     "source": {
-      "status": "not_tested"
+      "status": "pass",
+      "url": "https://github.com/ngocnhanvo/template-actions/actions/runs/50095284160",
+      "summary": "GitHub Actions: full Astro test (42 files), isolated PHP, and synthetic mobile Chromium PASS for pinned source; no live environment was used.",
+      "shas": {
+        "ngocnhanvo/template-astro": "1a954deb6da0df724b53f933f85aae163b10a7d5",
+        "ngocnhanvo/template-php": "d82a5d4d77e5b3e8ac9b1967478fc3314603e79c"
+      }
     },
     "staging": {
       "status": "blocked"
