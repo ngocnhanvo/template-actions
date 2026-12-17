@@ -1,0 +1,29 @@
+name: Template checkpoint CI
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'harness/**'
+      - '.github/workflows/template-checkpoint-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'harness/**'
+      - '.github/workflows/template-checkpoint-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkpoint-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate current checkpoints and exercise fresh-session recovery
+        run: |
+          python3 harness/checkpoint.py check
+          python3 -m unittest discover -s harness -p 'test_*.py' -v

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "chatbox-runtime-qa",
+  "status": "active",
+  "goal": "Nghiệm thu Chatbox Template trên staging trước khi kết luận runtime PASS.",
+  "scope": "Chatbox Astro và Agent WordPress của Template; không deploy production, không ghi dữ liệu khách hàng.",
+  "repositories": {
+    "ngocnhanvo/template-astro": {
+      "branch": "master",
+      "sha": "90976e6e93d9839e6eb8c83a4ff5854eac3a0263"
+    },
+    "ngocnhanvo/template-php": {
+      "branch": "master",
+      "sha": "f9cbc093b720a63fbedbf5ac0fbbb95b21e6a801"
+    }
+  },
+  "decisions": [
+    {
+      "decision": "Giữ kết quả source regression lịch sử tách khỏi QA runtime",
+      "reason": "Run https://github.com/ngocnhanvo/template-actions/actions/runs/49985090706 có ba job source thành công, nhưng checkpoint này không xác nhận cả hai SHA checkout của run đó."
+    },
+    {
+      "decision": "Không gọi SSE sau khi WordPress trả xong là token streaming",
+      "reason": "Đây là khác biệt cần xác minh bằng timeline event ở môi trường chạy, không thể khẳng định bằng kiểm tra source."
+    }
+  ],
+  "checks": {
+    "source": {
+      "status": "not_tested"
+    },
+    "staging": {
+      "status": "not_tested"
+    },
+    "deployment": {
+      "status": "not_applicable"
+    },
+    "live": {
+      "status": "not_applicable"
+    }
+  },
+  "blockers": [],
+  "next_step": "Xác định URL staging Template và SHA đang chạy, sau đó mở Chatbox trên mobile và ghi lại thời điểm event SSE đầu tiên so với lúc phản hồi WordPress hoàn tất."
+}

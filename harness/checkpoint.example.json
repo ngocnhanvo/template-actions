@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "example",
+  "status": "active",
+  "goal": "Verify one assigned change",
+  "scope": "Source only; example, not evidence.",
+  "repositories": {
+    "ngocnhanvo/template-actions": {
+      "branch": "main",
+      "sha": "0000000000000000000000000000000000000000"
+    }
+  },
+  "decisions": [
+    {
+      "decision": "Keep the production workflow unchanged",
+      "reason": "Only the handoff contract is in scope"
+    }
+  ],
+  "checks": {
+    "source": {
+      "status": "not_tested"
+    },
+    "staging": {
+      "status": "not_applicable"
+    },
+    "deployment": {
+      "status": "not_applicable"
+    },
+    "live": {
+      "status": "not_applicable"
+    }
+  },
+  "blockers": [],
+  "next_step": "Replace the placeholder SHA with the observed branch head, then validate the checkpoint."
+}
