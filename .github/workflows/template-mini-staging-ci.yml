@@ -1,0 +1,54 @@
+name: Template Mini Build staging contracts (no deployment)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/template-mini-staging-ci.yml'
+      - 'scripts/template-mini/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/template-mini -v
+  php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 04b5db3372f83a206ead6941dcb112624c2a33da
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - run: |
+          git rev-parse HEAD
+          php -l wp-content/mu-plugins/template-mini.php
+          php -l wp-content/mu-plugins/template-mini/journal.php
+          php tests/template-mini-events.test.php
+  astro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: 32c1495e7639ceb09863388368d97743eb3e7f5a
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          git rev-parse HEAD
+          npm ci
+          npx vitest run src/lib/wordpress/miniBuildMetadata.test.ts scripts/ssr-product-catalog.test.ts
+          node scripts/template-mini-fragment.mjs --batch-probe
