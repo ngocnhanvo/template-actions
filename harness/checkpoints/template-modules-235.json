@@ -22,11 +22,21 @@
     {
       "decision": "Giữ module AI biên tập và chẩn đoán phụ thuộc ở trạng thái mặc định tắt.",
       "reason": "Chỉ cấu hình riêng tại tenant có quyền và dùng gói PHP được duyệt. Chẩn đoán Full Build chỉ đọc theo yêu cầu quản trị; Mini không có đường chạy."
+    },
+    {
+      "decision": "Nghiệm thu source trên GitHub hoàn tất; không mở đường release.",
+      "reason": "Workflow tùy chọn https://github.com/ngocnhanvo/template-actions/actions/runs/50098408972 PASS đúng PHP SHA. Workflow Full, PHP release và dispatch bridge giữ nguyên byte."
     }
   ],
   "checks": {
     "source": {
-      "status": "not_tested"
+      "status": "pass",
+      "url": "https://github.com/ngocnhanvo/template-actions/actions/runs/50098408977",
+      "summary": "PASS: disposable PHP save/readback and Chromium desktop/mobile on Astro master. Optional PHP modules separately passed in run 50098408972.",
+      "shas": {
+        "ngocnhanvo/template-astro": "1a954deb6da0df724b53f933f85aae163b10a7d5",
+        "ngocnhanvo/template-php": "9a6ab46b7a7434523da9065548d98be47d2c8ead"
+      }
     },
     "staging": {
       "status": "blocked"

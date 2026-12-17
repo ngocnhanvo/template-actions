@@ -48,7 +48,10 @@ sau, phải qua kiểm chứng đủ nguồn/route, phiên bản, activation/rol
 sự kiện đồng thời trên staging riêng. Không bật Mini hoặc thay Full Build
 trong phạm vi triển khai này. Xem [chẩn đoán và khai báo nguồn](https://github.com/ngocnhanvo/template-php/blob/master/docs/template-build-diagnostics.md).
 Muốn dùng trên một website thật cần có gói PHP được duyệt chứa các module mới;
-gói phát hành hiện tại không bị mở rộng trong thay đổi này.
+gói phát hành hiện tại không bị mở rộng trong thay đổi này. Gói QA được duyệt
+phải có loader `wp-content/mu-plugins/template-editorial-ai.php` **và toàn bộ**
+`wp-content/mu-plugins/template-editorial-ai/` trước khi bật AI; kiểm tra đủ
+hai helper chẩn đoán theo tài liệu PHP. Không bật tính năng khi thiếu file.
 
 ## Handoff
 
