@@ -44,11 +44,14 @@ jobs:
           ref: 32c1495e7639ceb09863388368d97743eb3e7f5a
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: |
           git rev-parse HEAD
-          npm ci
-          npx vitest run src/lib/wordpress/miniBuildMetadata.test.ts scripts/ssr-product-catalog.test.ts
+          pnpm install --frozen-lockfile
+          pnpm exec vitest run src/lib/wordpress/miniBuildMetadata.test.ts scripts/ssr-product-catalog.test.ts
           node scripts/template-mini-fragment.mjs --batch-probe
