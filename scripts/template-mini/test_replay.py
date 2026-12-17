@@ -74,6 +74,20 @@ class Mini(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unmapped"):
             self.stage()
 
+    def test_standalone_needs_exact_explicit_attestation(self):
+        data = b"<h1>Error page</h1>"
+        for root in (self.baseline, self.evidence/"before", self.evidence/"after"):
+            self.write(root/"404.html", data)
+        self.proof["pages"]["404.html"] = r.mini.sha256(data)
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            self.stage()
+        self.proof["independent_html"] = {"404.html": {
+            "sha256": r.mini.sha256(data), "independent_of": ["post","product"]}}
+        self.assertEqual(self.stage(), ("POST_MINI", {self.path: page(fragment="new")}))
+        self.write(self.evidence/"after"/"404.html", b"<h1>CMS result changed</h1>")
+        with self.assertRaisesRegex(ValueError, "standalone HTML changed"):
+            self.stage()
+
     def test_full_on_partial_source_proof_and_structural_change(self):
         self.proof["no_unmapped_cms_consumers"] = False
         with self.assertRaisesRegex(ValueError, "missing same-source"):

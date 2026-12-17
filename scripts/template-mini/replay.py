@@ -179,6 +179,13 @@ def stage(baseline, evidence, proof, snapshot):
             raise ValueError("missing explicit locale bindings")
     elif set(pages) != inventory(evidence / "before") or set(pages) != inventory(evidence / "after"):
         raise ValueError("renderer changed the route inventory")
+    overlaysafe = proof.get("independent_html", {})
+    if (not isinstance(overlaysafe, dict) or set(overlaysafe) - set(pages)
+        or any(not isinstance(v, dict) or v.get("sha256") != pages[k]
+               or v.get("independent_of") != ["post", "product"]
+               for k, v in overlaysafe.items())
+        or set(overlaysafe) == set(pages)):
+        raise ValueError("unverified standalone HTML")
     overlay = {}
     marker_ids = set()
     for path, expected in sorted(pages.items()):
@@ -187,6 +194,13 @@ def stage(baseline, evidence, proof, snapshot):
         old = child(baseline, path, mini.MAX_HTML_SIZE)
         if not isinstance(expected, str) or mini.sha256(old) != expected:
             raise ValueError("baseline release drift")
+        if path in overlaysafe:
+            if b"<!--esc-mini-" in old:
+                raise ValueError("a marked page cannot be declared standalone")
+            if pairs is None and (child(evidence, "before/" + path, mini.MAX_HTML_SIZE) != old
+                                 or child(evidence, "after/" + path, mini.MAX_HTML_SIZE) != old):
+                raise ValueError("independent standalone HTML changed")
+            continue
         if pairs is not None:
             page, sources = page_info(old)
             lang = proof["page_languages"][path]

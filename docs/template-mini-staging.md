@@ -27,8 +27,12 @@ Do not add the journal to the legacy production PHP release allowlist.
    SHA, runtime/build environment, complete HTML inventory and SHA-256 of every
    page. Audit all SSR, SEO, Page JSON, assets and external/unknown sources for
    the exact event. **Do not assert closure** where an output outside this
-   replay would need refreshing. Standalone unmarked HTML is unsupported in
-   this prototype and causes Full. The public SSR catalog route is unchanged.
+   replay would need refreshing. For independently audited standalone HTML
+   only, optionally declare `independent_html` by exact inventory path with
+   `sha256` and `independent_of: ["post", "product"]`. In full replay these
+   pages must remain byte-for-byte unchanged; in fragment mode the standalone
+   audit is trusted. No marked page can be waived. The public SSR catalog
+   route is unchanged.
 3. Prepare trusted before/updated inputs for the original component, using
    fresh CMS+Table data and the exact archived source/render props. Run from
    that checkout with dependencies installed:
