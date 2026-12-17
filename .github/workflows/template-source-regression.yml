@@ -37,6 +37,18 @@ jobs:
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductBrowseFollowUpResolver.php
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductClassificationResolver.php
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Skills/ProductDetailSkill.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductSpecExtractor.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/Context.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/LlmRouter.php
+          php -l source-php/wp-content/mu-plugins/esc-agent-admin-history.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/esc-visual-builder.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/change-index.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/text-editor-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/image-editor-ui.php
+          php -l source-php/wp-content/plugins/github-trigger/vcs-build-trigger.php
+          node --check source-php/wp-content/plugins/github-trigger/vcs-build-trigger.js
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Data/ProductMaterialExtractor.php
       - name: Run isolated reusable source contracts
         shell: bash
@@ -44,6 +56,7 @@ jobs:
           set -euo pipefail
           php source-php/tests/template-tenant-isolation.test.php
           php source-php/tests/template-agent-material.test.php
+          php source-php/wp-content/mu-plugins/tests/esc-agent-product-spec-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
           test ! -e source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductConstructionKnowledgeResolver.php
           test ! -e source-php/esc-tool/template.sql.gz
