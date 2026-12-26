@@ -98,6 +98,10 @@
     {
       "decision": "PHP hosting release 51969934804 PASS exact 6209b642, verified FTPS TLS/docroot, 13 changed files SHA256 readback, 57 unchanged, unzip readiness HTTP PASS. Bridge 51969891498 locked target and returned success.",
       "reason": "Full Build request committed ddfb5744 (20261226T154804Z-astro-template-parity) on same fixed project origin with exact Astro 37f1c2a4; no duplicate dispatch."
+    },
+    {
+      "decision": "Full Build 51970639860 PASS exact Astro 37f1c2a4, signed unzip SUCCESS, 75s total run; Astro process 10s, FTPS 6s, release target 7 files.",
+      "reason": "Empty Template content does not exercise image reuse or shopping functionality. Started combined read-only direct browser QA 51970818096 on actual configured WordPress and frontend origins, no synthetic user data writes."
     }
   ],
   "checks": {
@@ -114,12 +118,18 @@
       "status": "not_tested"
     },
     "deployment": {
-      "status": "not_tested"
+      "status": "pass",
+      "url": "https://github.com/ngocnhanvo/template-actions/actions/runs/51970639860",
+      "summary": "Verified PHP 51969934804 13 files SHA readback, 57 intact; exact Astro 37f1c2a4 Full Build 75s, Astro process 10s, signed unzip SUCCESS.",
+      "shas": {
+        "ngocnhanvo/template-astro": "37f1c2a44d1b5283c007bb8ed112eb35f3596d46",
+        "ngocnhanvo/template-php": "6209b64210350cfdf01771eb1d9b0c7ec58282cc"
+      }
     },
     "live": {
       "status": "not_tested"
     }
   },
   "blockers": [],
-  "next_step": "Poll bridge with request commit ddfb5744 and actual repository_dispatch Full Build; verify source SHA, signed activation, cache metrics. Launch prepared combined read-only QA exact trigger in harness/qa/template-parity-acceptance.json after success. Restore bridge disabled/QA manual config; report only verified results."
+  "next_step": "Poll combined read-only QA 51970818096. Verify each smoke, Site Health and Build UI result and exact TLS origin; report deployment separately from feature-specific live tests. Bridge and QA temporary configs restored in next checkpoint commit."
 }

@@ -1,10 +1,6 @@
 name: Template shared Playwright (manual, read-only)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'harness/qa/template-parity-acceptance.json'
   workflow_dispatch:
     inputs:
       suite:
@@ -69,7 +65,7 @@ jobs:
     needs: configured-origins
     name: Test TEMPLATE public website
     if: >-
-      (github.event_name == 'push' && github.event.head_commit.message == 'test: trigger read-only TEMPLATE parity acceptance') || (github.event_name == 'workflow_dispatch' && inputs.suite == 'smoke')
+      (github.event_name == 'push' && github.event.head_commit.message == 'test: trigger read-only TEMPLATE public smoke') || (github.event_name == 'workflow_dispatch' && inputs.suite == 'smoke')
     uses: ngocnhanvo/knowledge-actions/.github/workflows/playwright.yml@main
     with:
       site_url: ${{ needs.configured-origins.outputs.frontend_url }}
@@ -80,7 +76,7 @@ jobs:
     needs: configured-origins
     name: Test TEMPLATE WordPress Site Health without disclosing DB_NAME
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.suite == 'wordpress-site-health') || (github.event_name == 'push' && github.event.head_commit.message == 'test: trigger read-only TEMPLATE parity acceptance')
+      (github.event_name == 'workflow_dispatch' && inputs.suite == 'wordpress-site-health') || (github.event_name == 'push' && github.event.head_commit.message == 'test: trigger read-only TEMPLATE WordPress site health')
     uses: ngocnhanvo/knowledge-actions/.github/workflows/playwright.yml@main
     with:
       site_url: ${{ needs.configured-origins.outputs.wordpress_url }}
@@ -98,7 +94,7 @@ jobs:
     needs: configured-origins
     name: Read-only audit of TEMPLATE WP Build Website dashboard
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.suite == 'wordpress-build-trigger-audit') || (github.event_name == 'push' && github.event.head_commit.message == 'test: trigger read-only TEMPLATE parity acceptance')
+      (github.event_name == 'workflow_dispatch' && inputs.suite == 'wordpress-build-trigger-audit') || (github.event_name == 'push' && github.event.head_commit.message == 'test: trigger read-only TEMPLATE build UI audit')
     uses: ngocnhanvo/knowledge-actions/.github/workflows/playwright.yml@main
     with:
       site_url: ${{ needs.configured-origins.outputs.wordpress_url }}

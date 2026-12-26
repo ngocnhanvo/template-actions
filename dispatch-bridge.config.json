@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "enabled": true,
+  "enabled": false,
   "actions_repo": "ngocnhanvo/template-actions",
   "php": {
     "workflow": "template-php-release.yml",
@@ -17,7 +17,7 @@
     "source_branch": "master",
     "event_type": "wp_trigger_build",
     "client_payload": {
-      "site_domain": "template.thegioihosting.io.vn"
+      "site_domain": "template.example.invalid"
     }
   }
 }
