@@ -7,11 +7,11 @@
   "repositories": {
     "ngocnhanvo/template-astro": {
       "branch": "master",
-      "sha": "7cd8ba230f565d8bd7559d1feb1446af9de36c76"
+      "sha": "f9a96d2db4cb41beae7c70f3f56765e6bbb979b4"
     },
     "ngocnhanvo/template-php": {
       "branch": "master",
-      "sha": "9dde2e9c8d1cdcb77bda0117a2e649b8306fb682"
+      "sha": "add9f269612c735847ccac8df38ac0c681c5bca8"
     }
   },
   "decisions": [
@@ -66,6 +66,18 @@
     {
       "decision": "Cart serialized writes, verified totals, native quantity-zero removal, read-only reconciliation, optional COD availability and optional business labels isolated on Astro github 6beb5cc2; preserve existing Template payment methods and shipping.",
       "reason": "Poll CI before selective master port; existing checkout and local state must not be replaced with Aqua tenant business config."
+    },
+    {
+      "decision": "Cart source dev 0f0b47f 323 Vitest + 23 Node PASS; selective port to master f9a96d2d, exact master regression 51969305774 job 160680289971 succeeded.",
+      "reason": "Preserved tenant payment configuration and read-only builder; verified queue/pricing/deletion and escaping tests."
+    },
+    {
+      "decision": "Tenant-local optional MCP/OAuth + Page draft editorial actions passed PHP isolated 51969048947, then master add9f269 and exact regression 51969305774 job 160680289607 PASS.",
+      "reason": "MCP runtime remains off until tenant-owned adapter/config/auth QA; editorial drafts retain capability and confirmation gates. Added protected release allowlist in Actions 71f8c9d6."
+    },
+    {
+      "decision": "Generic Product detail price/discount/stock, newest sorting and same-origin recently viewed on dev 286aa231; PHP Product stock REST fields isolated 53f52617.",
+      "reason": "Previous dev red 51969305774 confirmed missing backfill function; implemented exact ID selective scalar backfill without image rebuild. Poll new QA."
     }
   ],
   "checks": {
@@ -83,5 +95,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Poll new Astro dev 6beb5cc2 regression; fix then port cart. Finish generic product catalog/detail/recent viewed, explicitly scoped MCP/OAuth and editorial assistant parity, deploy existing pipeline. Verify frontend TLS; do not report live success without it."
+  "next_step": "Poll 51969305774 latest dev and PHP 51969420709. If green port Product changes to master, include public stock REST file/test in Actions source/release. Run exact master regression then use scoped existing dispatch bridge for PHP and Full Build. Investigate frontend TLS independently. Do not claim live PASS without valid TLS."
 }
