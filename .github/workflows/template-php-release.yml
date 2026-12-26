@@ -40,6 +40,8 @@ jobs:
           php -l source-php/wp-content/plugins/github-trigger/vcs-build-trigger.php
           php -l source-php/wp-content/mu-plugins/esc-github-trigger-config.php
           php -l source-php/wp-content/mu-plugins/esc-seo-files.php
+          php -l source-php/wp-content/mu-plugins/esc-security-hardening.php
+          php source-php/tests/template-security-wordpress.test.php
           php source-php/tests/template-tenant-isolation.test.php
           php -l source-php/wp-content/plugins/github-trigger/tests/build-status-regression.php
           php source-php/wp-content/plugins/github-trigger/tests/build-status-regression.php

@@ -73,7 +73,7 @@ jobs:
               raise RuntimeError('Build trigger domain disagrees with WordPress frontend')
           # Refuse tenant-private OAuth, session and key material in the public Astro build.
           if any('OAUTH' in name.upper()
-                 or name.upper().endswith(('_SESSION_KEY', '_CLIENT_SECRET', '_PRIVATE_KEY'))
+                 or name.upper().endswith(('_SESSION_KEY', '_SESSION_SECRET', '_CLIENT_SECRET', '_PRIVATE_KEY'))
                  for name in vals):
               raise RuntimeError('Private runtime credentials cannot be written into build .env')
           with open(os.environ['GITHUB_ENV'],'a',encoding='utf8') as out:
