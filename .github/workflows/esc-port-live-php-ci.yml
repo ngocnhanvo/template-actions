@@ -1,0 +1,24 @@
+name: ESC port live PHP fixture (offline)
+on:
+  push:
+    branches: [port/esc-integrated-20261226]
+    paths: ['.github/workflows/esc-port-live-php-ci.yml']
+permissions:
+  contents: read
+jobs:
+  live-php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 46469294e94f64660f8d52a491a38b17b61d1e9f
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          php tests/template-live-build.test.php
+          php tests/template-mini-events.test.php
+          php wp-content/plugins/github-trigger/tests/build-status-portable.test.php
+          php wp-content/plugins/github-trigger/tests/build-status-regression.php
