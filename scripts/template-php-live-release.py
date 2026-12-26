@@ -19,6 +19,18 @@ from urllib.parse import urlsplit
 SOURCE = Path("source-php")
 FILES = (
     "template-image-delta.php",
+    "wp-content/plugins/github-trigger/vcs-mini-events.php",
+    "wp-content/plugins/github-trigger/esc-live-fence.php",
+    "wp-content/plugins/github-trigger/esc-live-products.php",
+    "wp-content/plugins/github-trigger/esc-live-scope.php",
+    "wp-content/plugins/github-trigger/esc-live-setting.php",
+    "wp-content/plugins/github-trigger/esc-live-spool.php",
+    "wp-content/plugins/github-trigger/esc-live-publish.php",
+    "wp-content/plugins/github-trigger/esc-live-worker.php",
+    "wp-content/mu-plugins/template-mini/journal.php",
+    "wp-content/themes/vibe-code-theme/inc/tablepress/endpoint.php",
+    "wp-content/plugins/github-trigger/vcs-hook.php",
+    "wp-content/mu-plugins/template-mini.php",
     "template-unzip.php",
     "template-unzip-v2.ready",
     "wp-content/mu-plugins/esc-github-trigger-config.php",
@@ -91,6 +103,16 @@ try:
             in_dir(root)
     print("TEMPLATE_PHP_RELEASE tls=PASS identity=PASS wp_docroot=PASS")
 
+    # Existing Template may predate the private source journal directory.
+    # Create only that exact source folder, under a verified existing MU root.
+    mini_dir=root+"/wp-content/mu-plugins/template-mini"
+    try:
+        in_dir(mini_dir)
+    except ftplib.error_perm as e:
+        if not str(e).startswith("550"): raise
+        in_dir(root+"/wp-content/mu-plugins")
+        ftp.mkd("template-mini")
+        in_dir(mini_dir)
     for rel in FILES:
         directory=root+"/"+str(Path(rel).parent).replace("\\","/")
         if directory.endswith("/."):directory=root

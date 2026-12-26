@@ -37,12 +37,15 @@ jobs:
           php -l source-php/template-unzip.php
           php source-php/tests/template-image-delta.php
           php source-php/tests/template-static-delta.php
+          php source-php/tests/template-mini-events.test.php
+          php source-php/tests/template-live-build.test.php
+          for file in source-php/wp-content/plugins/github-trigger/esc-live-*.php; do php -l "$file"; done
           php -l source-php/wp-content/plugins/github-trigger/vcs-build-trigger.php
           php -l source-php/wp-content/mu-plugins/esc-github-trigger-config.php
           php -l source-php/wp-content/mu-plugins/esc-seo-files.php
           php source-php/tests/template-tenant-isolation.test.php
-          php -l source-php/wp-content/plugins/github-trigger/tests/build-status-regression.php
-          php source-php/wp-content/plugins/github-trigger/tests/build-status-regression.php
+          php -l source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
+          php source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
           test "$(cat source-php/template-unzip-v2.ready)" = 'TEMPLATE_ASTRO_UNZIP_PROTOCOL=2'
           python3 -m py_compile scripts/template-php-live-release.py
       - name: Release only TEMPLATE WordPress PHP files with protected FTPS

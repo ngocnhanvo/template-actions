@@ -19,6 +19,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 from zipfile import ZipFile
 
 READY = "TEMPLATE_ASTRO_UNZIP_PROTOCOL=2"
+EPOCH_FILE = Path('source/.template-live-epoch.json')
 ORIGIN_PATTERN = re.compile(r"^[a-z0-9][a-z0-9.-]*[a-z0-9]$")
 TARGET_PATTERN = re.compile(r"^/domains/[A-Za-z0-9.-]+/public_html/$")
 
@@ -71,6 +72,10 @@ def request(url, body=None, headers=None, timeout=20):
                 raise RuntimeError("Unpack response exceeds 4 MiB limit")
             return raw.decode("utf-8")
     except HTTPError as exc:
+        if exc.code == 406:
+            # Do not fall back to unsigned transport or evade the WAF. Make
+            # the exact blocking layer visible to the operator.
+            raise RuntimeError("Unpack server returned HTTP 406: check signed JSON request in ModSecurity; deployment not activated") from exc
         detail = exc.read(1000).decode("utf-8", "replace")
         raise RuntimeError("Unpack server returned HTTP %s: %s" % (exc.code, detail)) from exc
     except URLError as exc:
@@ -136,6 +141,14 @@ def main():
         result = signed_post(backend + "/template-unzip.php", token, {"action": "check", **common}, 30)
         if result.get("host") != client_host or result.get("target") != ftp_target:
             raise RuntimeError("Remote WordPress unzip target does not match the verified FTP target")
+        epoch = result.get("live_epoch")
+        if epoch is not None and (not isinstance(epoch, str) or not re.fullmatch("[0-9a-f]{32}", epoch)):
+            raise RuntimeError("Malformed signed Template Live Build epoch")
+        # Capture before build, never immediately before unzip. Missing field
+        # denotes a legacy receiver and cannot qualify a live-enabled artifact.
+        if EPOCH_FILE.parent.is_dir():
+            EPOCH_FILE.write_text(json.dumps({"supported": "live_epoch" in result, "epoch": epoch,
+                "host": client_host, "target": ftp_target}, sort_keys=True), encoding="utf-8")
         print("SIGNED_UNZIP_PREFLIGHT_OK: %s" % ftp_target)
         return
 
@@ -212,6 +225,10 @@ def main():
         raise ValueError("No Astro deployment ZIP exists")
     # Archived recovery ZIPs from a previous domain must not be deployed to a new domain.
     with ZipFile(archive) as zf:
+        needs_fence = "client/data/template-live-mounts.json" in zf.namelist()
+        if "template-static-delta.json" in zf.namelist():
+            static_delta=json.loads(zf.read("template-static-delta.json"))
+            needs_fence=needs_fence or "data/template-live-mounts.json" in static_delta.get("reuse",[])
         staging = os.environ.get("TEMPLATE_STAGING_SOURCE") == "github"
         production = os.environ.get("TEMPLATE_PRODUCTION_SOURCE") == "master"
         if staging and production:
@@ -245,8 +262,22 @@ def main():
         for chunk in iter(lambda: file.read(1024 * 1024), b""):
             sha.update(chunk)
     expected = sha.hexdigest()
+    epoch_fields = {}
+    if EPOCH_FILE.is_file():
+        captured = json.loads(EPOCH_FILE.read_text(encoding="utf-8"))
+        epoch = captured.get("epoch")
+        if (captured.get("host") != client_host or captured.get("target") != ftp_target
+                or type(captured.get("supported")) is not bool
+                or (epoch is not None and (not isinstance(epoch,str) or not re.fullmatch("[0-9a-f]{32}",epoch)))):
+            raise RuntimeError("Invalid captured Template Live Build epoch")
+        if not captured["supported"] and needs_fence:
+            raise RuntimeError("Live Build artifact needs an upgraded signed receiver; not deploying")
+        if captured["supported"]:
+            epoch_fields["live_epoch"] = epoch
+    elif needs_fence:
+        raise RuntimeError("Missing signed pre-build Live Build epoch; not deploying")
     result = signed_post(backend + "/template-unzip.php", token, {
-        "action": "unpack", **common, "sha256": expected,
+        "action": "unpack", **common, "sha256": expected, **epoch_fields,
     }, 180)
     if (result.get("host") != client_host or result.get("target") != ftp_target
             or result.get("sha256") != expected or result.get("files_activated", 0) < 2):
