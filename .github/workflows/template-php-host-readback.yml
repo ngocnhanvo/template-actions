@@ -1,4 +1,4 @@
-name: Template PHP source audit after configuration update (READ ONLY)
+name: Diagnose two Template WordPress core differences (READ ONLY)
 on:
   push:
     branches: ['audit/template-php-host-readback-20261226']
@@ -47,28 +47,6 @@ jobs:
                   print('PUBLIC_WP_LOGIN_HTTP='+str(response.status))
           except Exception as e:
               print('PUBLIC_WP_LOGIN_RESULT='+str(getattr(e,'code',type(e).__name__)))
-          # Public static assets provide independent readback even if FTP is unavailable.
-          public_paths=[
-              'wp-content/plugins/github-trigger/vcs-build-trigger.js',
-              'wp-content/plugins/esc-table/admin/js/esc-column-schema.js',
-              'wp-content/themes/vibe-code-theme/mce.css',
-              'wp-includes/js/jquery/jquery.min.js',
-              'template-unzip-v2.ready',
-          ]
-          for p in public_paths:
-              if not (source/p).is_file(): continue
-              try:
-                  req=Request('https://'+target+'/'+p+'?source-audit='+sha[:12],headers={'Accept-Encoding':'identity','Cache-Control':'no-cache','User-Agent':'Template source verification'})
-                  with client.open(req,timeout=15) as res:
-                      body=res.read(8*1024*1024)
-                      mime=res.headers.get('Content-Type','')
-                      if res.status!=200 or 'text/html' in mime or body.lstrip()[:20].lower().startswith((b'<!doctype html',b'<html')):
-                          print('PUBLIC_ASSET NOT_SOURCE '+p)
-                      else:
-                          status='MATCH' if hashlib.sha256(body).hexdigest()==hashlib.sha256((source/p).read_bytes()).hexdigest() else 'DIFFERENT'
-                          print('PUBLIC_ASSET '+status+' '+p)
-              except Exception as ex:
-                  print('PUBLIC_ASSET HTTP_'+str(getattr(ex,'code',type(ex).__name__))+' '+p)
           wc=[line.strip().removeprefix('export ').split('=',1)[1].strip().strip("'"+'"') for line in os.environ.get('ENV_FILE','').splitlines() if line.strip().removeprefix('export ').startswith('WC_URL=')]
           print('CONFIG_WC_URL_MATCHES_REQUESTED_HOST='+str(len(wc)==1 and urlsplit(wc[0]).hostname==target))
           raw=os.environ.get('FTP_SERVER','').strip()
@@ -115,7 +93,7 @@ jobs:
                   try:
                       if tls_probe(candidate):
                           tls_name=candidate
-                          print('ALTERNATE_FTPS_TLS_NAME_SAME_SERVER=PASS')
+                          print('ALTERNATE_FTPS_TLS_NAME_SAME_SERVER=PASS host='+candidate)
                           break
                   except Exception: pass
               if tls_name==uri.hostname:
@@ -146,71 +124,45 @@ jobs:
           except Exception as e:
               print('FTPS_ROOT_CHECK_FAILED='+type(e).__name__+' '+str(e)[:3] if isinstance(e,ftplib.Error) else 'FTPS_ROOT_CHECK_FAILED='+type(e).__name__)
               raise SystemExit(2)
-          release_ast=ast.parse(pathlib.Path('scripts/template-php-live-release.py').read_text())
-          release=next(ast.literal_eval(n.value) for n in release_ast.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='FILES' for t in n.targets))
-          tracked=subprocess.check_output(['git','-C',str(source),'ls-files','-z']).decode().split('\0')
-          def custom(p):
-              prefixes=('wp-content/mu-plugins/','wp-content/plugins/esc-','wp-content/plugins/github-trigger/','wp-content/themes/vibe-code-theme/')
-              return p.startswith(prefixes) or (not '/' in p and p.startswith('template-')) or p in ('index.php','.htaccess','wp-load.php','wp-includes/version.php')
-          def safe(p):
-              parts=p.split('/')
-              return p and not any(x.lower() in ('tests','test','docs','node_modules','.git','uploads','logs','cache','backups') for x in parts) and not any(x in p.lower() for x in ('wp-config','secret','.env','.sql','.backup','.log')) and not any(c in p for c in '\r\n')
-          primary=list(dict.fromkeys(release))
-          secondary=sorted(set(p for p in tracked if custom(p) and safe(p))-set(primary))
-          print('RELEASE_SCOPE='+str(len(primary))+' OTHER_TRACKED_CUSTOM_SCOPE='+str(len(secondary)))
-          def run_group(paths,label):
-              results={}
-              def lane(subset):
-                  f=None
-                  out=[]
-                  try:
-                      f=connect()
-                      for p in subset:
-                          local=source/p
-                          if not local.is_file() or local.is_symlink():
-                              out.append((p,'LOCAL_UNAVAILABLE')); continue
-                          digest=hashlib.sha256()
-                          try:
-                              f.retrbinary('RETR '+p,digest.update,blocksize=65536)
-                              status='MATCH' if digest.hexdigest()==hashlib.sha256(local.read_bytes()).hexdigest() else 'DIFFERENT'
-                          except ftplib.error_perm as e:
-                              status='MISSING_OR_DENIED' if str(e).startswith('550') else 'FTP_DENIED'
-                          except Exception:
-                              status='READ_ERROR'
-                              try: f.close()
-                              except Exception: pass
-                              try: f=connect()
-                              except Exception: 
-                                  out.append((p,status)); break
-                          out.append((p,status))
-                  except Exception: pass
-                  finally:
-                      if f is not None:
-                          try: f.quit()
-                          except Exception: f.close()
-                  return out
-              with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-                  for group in pool.map(lane,[paths[i::4] for i in range(4)]):
-                      results.update(group)
-              for p in paths:
-                  status=results.get(p,'NOT_CHECKED')
-                  if status!='MATCH': print(label+' '+status+' '+p)
-                  results[p]=status
-              print(label+'_SUMMARY='+json.dumps(dict(collections.Counter(results.values())),sort_keys=True))
-              return results
-          first=run_group(primary,'RELEASE')
-          # If release scope already differs, it establishes non-parity. Also check custom source
-          # for a useful inventory, without traversing unrelated WordPress core/vendor/user data.
-          second=run_group(secondary,'CUSTOM')
-          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
-              out.write('## Read-only FTPS byte comparison\n')
-              out.write('Source SHA: '+sha+'\n\nTarget: '+target+'\n\n')
-              for group,results in [('Release allowlist',first),('Other tracked custom source',second)]:
-                  out.write('### '+group+'\n'+str(dict(collections.Counter(results.values())))+'\n\n')
-                  for p,s in results.items():
-                      if s!='MATCH': out.write('- '+s+' '+p+'\n')
-          allresults=first|second
-          print('AUDIT_COMPLETE='+str(all(v not in ('READ_ERROR','NOT_CHECKED','FTP_DENIED','LOCAL_UNAVAILABLE') for v in allresults.values())))
-          print('CUSTOM_SOURCE_PARITY='+str(all(v=='MATCH' for v in allresults.values())))
+          import io, difflib
+          names=('wp-includes/version.php','wp-load.php')
+          remote={}
+          f=connect()
+          for name in names:
+              data=io.BytesIO()
+              f.retrbinary('RETR '+name,data.write)
+              remote[name]=data.getvalue()
+          f.quit()
+          def version(data):
+              m=re.search(rb"\$wp_version\s*=\s*['\"]([0-9]+(?:\.[0-9]+){1,3})['\"]",data)
+              return m.group(1).decode() if m else None
+          local_version=version((source/names[0]).read_bytes())
+          remote_version=version(remote[names[0]])
+          print('GITHUB_WORDPRESS_VERSION='+str(local_version))
+          print('HOSTING_WORDPRESS_VERSION='+str(remote_version))
+          def normalized(data):
+              return data.replace(b'\r\n',b'\n').replace(b'\r',b'\n')
+          def tokens(data):
+              # Tokenize source without ever evaluating it.
+              code='$c=stream_get_contents(STDIN); foreach(token_get_all($c) as $t) { if(is_array($t)){if(in_array($t[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true))continue; echo $t[0].":".strlen($t[1]).":".$t[1]."\\n";}else{echo "CHAR:".$t."\\n";}}'
+              r=subprocess.run(['php','-r',code],input=data,capture_output=True,timeout=5,check=True)
+              return hashlib.sha256(r.stdout).hexdigest()
+          checksums={}
+          if remote_version:
+              try:
+                  from urllib.request import urlopen
+                  url='https://api.wordpress.org/core/checksums/1.0/?version='+remote_version+'&locale=en_US'
+                  with urlopen(Request(url,headers={'User-Agent':'Template core integrity audit'}),timeout=10,context=ssl.create_default_context()) as res:
+                      checksums=json.load(res).get('checksums',{})
+                  if not isinstance(checksums,dict):checksums={}
+              except Exception as ex: print('OFFICIAL_CHECKSUM_LOOKUP='+type(ex).__name__)
+          for name in names:
+              a=(source/name).read_bytes();b=remote[name]
+              print('CORE_DIFF '+name+' byte_match='+str(a==b)+' normalized_match='+str(normalized(a)==normalized(b))+' code_token_match='+str(tokens(a)==tokens(b)))
+              opcodes=difflib.SequenceMatcher(None,normalized(a).splitlines(),normalized(b).splitlines(),autojunk=False).get_opcodes()
+              print('CORE_DIFF_COUNTS '+name+' local_lines='+str(len(a.splitlines()))+' remote_lines='+str(len(b.splitlines()))+' changed_blocks='+str(sum(tag!='equal' for tag,*rest in opcodes)))
+              expected=checksums.get(name)
+              if isinstance(expected,str): print('OFFICIAL_CORE_CHECKSUM '+name+' hosting_matches='+str(hashlib.md5(b).hexdigest()==expected))
+              else: print('OFFICIAL_CORE_CHECKSUM '+name+' unavailable')
           print('HOSTING_WRITES=0; NO_DEPLOY; NO_CMS_WRITES')
           PY
