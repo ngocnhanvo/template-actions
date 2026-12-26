@@ -7,11 +7,11 @@
   "repositories": {
     "ngocnhanvo/template-astro": {
       "branch": "master",
-      "sha": "f9a96d2db4cb41beae7c70f3f56765e6bbb979b4"
+      "sha": "37f1c2a44d1b5283c007bb8ed112eb35f3596d46"
     },
     "ngocnhanvo/template-php": {
       "branch": "master",
-      "sha": "add9f269612c735847ccac8df38ac0c681c5bca8"
+      "sha": "6209b64210350cfdf01771eb1d9b0c7ec58282cc"
     }
   },
   "decisions": [
@@ -78,11 +78,29 @@
     {
       "decision": "Generic Product detail price/discount/stock, newest sorting and same-origin recently viewed on dev 286aa231; PHP Product stock REST fields isolated 53f52617.",
       "reason": "Previous dev red 51969305774 confirmed missing backfill function; implemented exact ID selective scalar backfill without image rebuild. Poll new QA."
+    },
+    {
+      "decision": "Product parity dev 6d7f6290 341 Vitest + 23 Node PASS; selected same files to master 37f1c2a4. PHP public Product scalar fields master 6209b642 exact source PASS 51969624930 job 160681310591.",
+      "reason": "No wholesale image regeneration, no Aqua source name or keys; exact product snapshot tests and Astro component compile passed."
+    },
+    {
+      "decision": "Source acceptance 51969624930 exact Astro 37f1c2a4 372 tests PASS; exact PHP 6209b642 PASS. Existing deploy transport 51969624908 PASS.",
+      "reason": "Temporarily configured previously approved bridge only for exact restored Template host in separate review commit efcc4585; await all offline bridge checks before request."
+    },
+    {
+      "decision": "Config-only bridge test 51969821035 PASS and NO_DISPATCH_REQUEST. Approved PHP request committed c5e4b16b (single file 20261226T154223Z-php-template-parity).",
+      "reason": "No other pipeline changes; bridge must lock exactly one target workflow, then verify released source SHA/readback."
     }
   ],
   "checks": {
     "source": {
-      "status": "not_tested"
+      "status": "pass",
+      "url": "https://github.com/ngocnhanvo/template-actions/actions/runs/51969624930",
+      "summary": "Exact master Astro 349 Vitest + 23 Node, exact master PHP contracts incl RAG/MCP/editorial/Woo fields, epoch cache all PASS.",
+      "shas": {
+        "ngocnhanvo/template-astro": "37f1c2a44d1b5283c007bb8ed112eb35f3596d46",
+        "ngocnhanvo/template-php": "6209b64210350cfdf01771eb1d9b0c7ec58282cc"
+      }
     },
     "staging": {
       "status": "not_tested"
@@ -95,5 +113,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Poll 51969305774 latest dev and PHP 51969420709. If green port Product changes to master, include public stock REST file/test in Actions source/release. Run exact master regression then use scoped existing dispatch bridge for PHP and Full Build. Investigate frontend TLS independently. Do not claim live PASS without valid TLS."
+  "next_step": "Poll PHP bridge request c5e4b16b, then target workflow; do not issue duplicate. If PHP release succeeds, dispatch Full Build for 37f1c2a4 and immediately after target result restore bridge config disabled sample. Verify valid frontend HTTPS and runtime checks."
 }
