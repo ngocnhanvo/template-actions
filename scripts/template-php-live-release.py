@@ -18,6 +18,12 @@ from urllib.parse import urlsplit
 
 SOURCE = Path("source-php")
 FILES = (
+    # Native transport and vault must exist before the manager/public hooks activate.
+    "wp-content/mu-plugins/template-ai-native-transport.php",
+    "wp-content/mu-plugins/template-ai-vault.php",
+    "wp-content/mu-plugins/template-ai-model-manager.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/OpenAICompatibleProviderClient.php",
+    "wp-content/mu-plugins/template-editorial-ai/config.php",
     "template-image-delta.php",
     "wp-content/mu-plugins/esc-agent/src/Core/PublicChatGuard.php",
     "wp-content/plugins/esc-table/admin/js/esc-column-schema.js",

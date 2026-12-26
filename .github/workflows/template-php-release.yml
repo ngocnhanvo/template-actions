@@ -49,6 +49,9 @@ jobs:
           php source-php/tests/template-security-wordpress.test.php
           php source-php/tests/template-tenant-isolation.test.php
           php source-php/tests/template-agent-public-settings.test.php
+          php source-php/tests/template-ai-model-manager.test.php
+          php source-php/tests/template-editorial-ai.test.php
+          for f in source-php/wp-content/mu-plugins/template-ai-*.php; do php -l "$f"; done
           php source-php/tests/template-agent-stream.test.php
           php source-php/wp-content/plugins/esc-table/tests/column-schema.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
