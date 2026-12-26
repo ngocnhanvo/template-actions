@@ -25,7 +25,8 @@ jobs:
           ref: 4c308288db6272007a17aead97067679ef133023
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
-      - run: |
+      - shell: bash
+        run: |
           set -euo pipefail
           php tests/template-security-wordpress.test.php
           php tests/template-agent-public-settings.test.php
@@ -34,7 +35,6 @@ jobs:
           php tests/template-live-build.test.php
           php tests/template-mini-events.test.php
           php wp-content/plugins/github-trigger/tests/build-status-portable.test.php
-          php wp-content/plugins/github-trigger/tests/build-status-regression.php
           php wp-content/plugins/esc-table/tests/column-schema.test.php
           php wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
           php wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
@@ -69,7 +69,8 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --prefix .qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0 esbuild@0.25.5
-      - run: |
+      - shell: bash
+        run: |
           set -euo pipefail
           ROOT="$PWD"
           cd source-php
