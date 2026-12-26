@@ -6,8 +6,8 @@
   "scope": "Template only: build/media/cache/REST/preview; Local RAG+management AI/MCP/OAuth/WebMCP; commerce UI and safe APIs. No customer data or keys.",
   "repositories": {
     "ngocnhanvo/template-astro": {
-      "branch": "master",
-      "sha": "20f60e7e152f854ff7d44e5349ae3ff37397fe2a"
+      "branch": "github",
+      "sha": "f67365a6b05fd45ea3544e7c8561d34b47335c75"
     },
     "ngocnhanvo/template-php": {
       "branch": "master",
@@ -26,6 +26,10 @@
     {
       "decision": "Existing frontend TLS hostname mismatch remains an independent QA blocker.",
       "reason": "Previous PHP and Full Build runs were successful; public QA cannot be called PASS without valid TLS."
+    },
+    {
+      "decision": "Dev image retry and authoritative Product/group repair/category shared compile snapshot committed; offline focused fixtures 9/9 PASS.",
+      "reason": "RED confirmed old body/download and preview count failures; keep source isolated on github until full CI. Epoch workflow and PHP optimization still pending."
     }
   ],
   "checks": {
@@ -43,5 +47,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Port Aqua complete-body image download retry while preserving SEO filenames, write red/green regression, then continue group 1 using plan."
+  "next_step": "Verify template-source-regression workflow against github f67365a6, then wire authoritative freshness to signed Live Build epoch and port PHP optimizers; do not deploy untested master."
 }

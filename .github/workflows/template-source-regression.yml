@@ -99,7 +99,11 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run full source unit suite (no Astro build)
         working-directory: source-astro
-        run: pnpm test:run
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "TEMPLATE_TESTED_ASTRO_SHA=$(git rev-parse HEAD)"
+          pnpm test:run
       - name: Verify retired product catalog and SSR
         if: matrix.astro_ref == 'master'
         working-directory: source-astro
