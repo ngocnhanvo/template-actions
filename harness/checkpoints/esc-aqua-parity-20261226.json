@@ -94,6 +94,10 @@
     {
       "decision": "PHP bridge accepted and actual target 51969934804 in progress; PHP syntax and tenant isolation step passed, FTPS SHA readback step ongoing.",
       "reason": "Do not issue second deployment. Prepared exact per-project read-only browser workflow trigger (26443d2d), using existing shared Playwright suites only, then restore manual configuration after QA."
+    },
+    {
+      "decision": "PHP hosting release 51969934804 PASS exact 6209b642, verified FTPS TLS/docroot, 13 changed files SHA256 readback, 57 unchanged, unzip readiness HTTP PASS. Bridge 51969891498 locked target and returned success.",
+      "reason": "Full Build request committed ddfb5744 (20261226T154804Z-astro-template-parity) on same fixed project origin with exact Astro 37f1c2a4; no duplicate dispatch."
     }
   ],
   "checks": {
@@ -117,5 +121,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Poll target PHP run 51969934804 and bridge 51969891498; verify release SHA and FTP readback. Dispatch Full Build once, then read-only QA via single harness/qa/template-parity-acceptance.json push with exact message test: trigger read-only TEMPLATE parity acceptance. Revert both temporary bridge and QA configuration afterwards."
+  "next_step": "Poll bridge with request commit ddfb5744 and actual repository_dispatch Full Build; verify source SHA, signed activation, cache metrics. Launch prepared combined read-only QA exact trigger in harness/qa/template-parity-acceptance.json after success. Restore bridge disabled/QA manual config; report only verified results."
 }
