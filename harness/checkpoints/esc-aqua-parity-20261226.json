@@ -7,11 +7,11 @@
   "repositories": {
     "ngocnhanvo/template-astro": {
       "branch": "master",
-      "sha": "7c277fd0d2ae34e5420c2c21ee604621cfc4fea7"
+      "sha": "7cd8ba230f565d8bd7559d1feb1446af9de36c76"
     },
     "ngocnhanvo/template-php": {
       "branch": "master",
-      "sha": "e061479b281c82bc296d1a9aecbe3a3d4b9ceb92"
+      "sha": "9dde2e9c8d1cdcb77bda0117a2e649b8306fb682"
     }
   },
   "decisions": [
@@ -54,6 +54,18 @@
     {
       "decision": "Local RAG isolated PHP branch bf4d7eb 51966891089 PASS; locale and pre-mkdir guard updated on 271c284cb.",
       "reason": "Private per-tenant BM25, public exact revision and stage-2 evidence; WordPress REST/SSE actual locale is passed explicitly."
+    },
+    {
+      "decision": "Exact master source regression 51967486363 PASS at Astro 7c277fd0 and PHP 9dde2e9c, including new RAG. Explicit REST/SSE locale and private storage precheck verified via 51967285431.",
+      "reason": "Release allowlist and PHP release tests updated at Actions 113fdefd; no hosting deploy yet."
+    },
+    {
+      "decision": "WebMCP and secure order search source dev c249e20f PASS 297 Vitest; ported exact implementation to master 7cd8ba23. Order UI optional tenant label table with defaults, no buyer data in builder, signed owner search/pagination.",
+      "reason": "WebMCP requires tenant opt-in and own trial token. No source-specific service routes or credentials copied."
+    },
+    {
+      "decision": "Cart serialized writes, verified totals, native quantity-zero removal, read-only reconciliation, optional COD availability and optional business labels isolated on Astro github 6beb5cc2; preserve existing Template payment methods and shipping.",
+      "reason": "Poll CI before selective master port; existing checkout and local state must not be replaced with Aqua tenant business config."
     }
   ],
   "checks": {
@@ -71,5 +83,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Poll PHP test branch 271c284cb; port exact green RAG to PHP master; exact source regression. Audit editorial/connector/WebMCP and remaining commerce; use existing approved production pipeline; valid TLS required."
+  "next_step": "Poll new Astro dev 6beb5cc2 regression; fix then port cart. Finish generic product catalog/detail/recent viewed, explicitly scoped MCP/OAuth and editorial assistant parity, deploy existing pipeline. Verify frontend TLS; do not report live success without it."
 }
