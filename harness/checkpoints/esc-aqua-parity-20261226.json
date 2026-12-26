@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "esc-aqua-parity-20261226",
+  "status": "active",
+  "goal": "Port remaining reusable ESC and Aqua features to Template, preserve tenant isolation, demonstrate tests and authorized release.",
+  "scope": "Template only: build/media/cache/REST/preview; Local RAG+management AI/MCP/OAuth/WebMCP; commerce UI and safe APIs. No customer data or keys.",
+  "repositories": {
+    "ngocnhanvo/template-astro": {
+      "branch": "master",
+      "sha": "20f60e7e152f854ff7d44e5349ae3ff37397fe2a"
+    },
+    "ngocnhanvo/template-php": {
+      "branch": "master",
+      "sha": "87d34154f0f2d7c0d222d3ebe6baf4500c57e828"
+    }
+  },
+  "decisions": [
+    {
+      "decision": "Incremental reuse of verified features; deploy only after source QA.",
+      "reason": "Owner approved full parity and autonomous implementation, not new parallel pipelines or tenant credentials."
+    },
+    {
+      "decision": "Keep normal incremental warm build; reconcile authoritative Product snapshots only through existing freshness controls.",
+      "reason": "Prevent unnecessary image regeneration while recovering changed and missing Product images."
+    },
+    {
+      "decision": "Existing frontend TLS hostname mismatch remains an independent QA blocker.",
+      "reason": "Previous PHP and Full Build runs were successful; public QA cannot be called PASS without valid TLS."
+    }
+  ],
+  "checks": {
+    "source": {
+      "status": "not_tested"
+    },
+    "staging": {
+      "status": "not_tested"
+    },
+    "deployment": {
+      "status": "not_tested"
+    },
+    "live": {
+      "status": "not_tested"
+    }
+  },
+  "blockers": [],
+  "next_step": "Port Aqua complete-body image download retry while preserving SEO filenames, write red/green regression, then continue group 1 using plan."
+}
