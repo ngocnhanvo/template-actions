@@ -43,4 +43,20 @@ class Epoch(unittest.TestCase):
  def test_http_406_explicit_nonfallback(self):
   with mock.patch.object(unzip.OPENER,'open',side_effect=HTTPError('https://admin.example.test',406,'Not Acceptable',{},BytesIO(b'blocked'))):
    with self.assertRaisesRegex(RuntimeError,'ModSecurity'):unzip.request('https://admin.example.test')
+ def test_parallel_ticket_is_signed_only_after_capability(self):
+  import hashlib
+  response={'ok':True,'protocol':2,'host':'example.test','target':ENV['ASTRO_FTP_TARGET'],'live_epoch':'f'*32,'ftps_chunks_v1':True}
+  self.verify(response)
+  raw=Path('source/test.zip').read_bytes()
+  count=len(raw)//4
+  ticket={'format':1,'transport':'ftps_chunks_v1','sha256':hashlib.sha256(raw).hexdigest(),'chunk_count':4,'chunk_sizes':[count,count,count,len(raw)-3*count]}
+  Path('source/.template-ftps-chunks.json').write_text(json.dumps(ticket))
+  with mock.patch.object(sys,'argv',[str(SCRIPT),'unpack']),mock.patch.object(unzip,'signed_post',side_effect=lambda endpoint,key,payload,timeout:self.receipt(payload)) as signed:
+   unzip.main()
+   self.assertEqual(signed.call_args.args[2]['transport'],'ftps_chunks_v1')
+   self.assertEqual(signed.call_args.args[2]['chunk_sizes'],ticket['chunk_sizes'])
+  self.verify({**response,'ftps_chunks_v1':False})
+  with mock.patch.object(sys,'argv',[str(SCRIPT),'unpack']),mock.patch.object(unzip,'signed_post') as signed:
+   with self.assertRaisesRegex(RuntimeError,'requires signed receiver support'):unzip.main()
+   signed.assert_not_called()
 if __name__=='__main__':unittest.main()

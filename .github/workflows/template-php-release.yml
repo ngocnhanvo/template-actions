@@ -37,6 +37,7 @@ jobs:
           php -l source-php/template-unzip.php
           php source-php/tests/template-image-delta.php
           php source-php/tests/template-static-delta.php
+          php source-php/tests/template-ftps-chunks.test.php
           php source-php/tests/template-mini-events.test.php
           php source-php/tests/template-live-build.test.php
           for file in source-php/wp-content/plugins/github-trigger/esc-live-*.php; do php -l "$file"; done

@@ -9,6 +9,7 @@ on:
       - 'scripts/template-*-delta-package.py'
       - 'scripts/template-remote-unzip.py'
       - 'scripts/template-resumable-ftp.sh'
+      - 'scripts/template-resumable-ftps.py'
       - 'scripts/template-php-live-release.py'
       - 'tests/template-*.test.py'
   workflow_dispatch:
@@ -38,6 +39,7 @@ jobs:
           php -l source-php/template-image-delta.php
           php source-php/tests/template-image-delta.php
           php source-php/tests/template-static-delta.php
+          php source-php/tests/template-ftps-chunks.test.php
       - name: Python packaging, compatibility and ZIP roundtrip contracts
         shell: bash
         env:
@@ -46,6 +48,7 @@ jobs:
           set -euo pipefail
           command -v php
           bash -n scripts/template-resumable-ftp.sh
+          python3 -m py_compile scripts/template-resumable-ftps.py scripts/template-remote-unzip.py
           for test in tests/template-*.test.py; do
             python3 "$test" -v
           done

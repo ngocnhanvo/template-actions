@@ -148,7 +148,8 @@ def main():
         # denotes a legacy receiver and cannot qualify a live-enabled artifact.
         if EPOCH_FILE.parent.is_dir():
             EPOCH_FILE.write_text(json.dumps({"supported": "live_epoch" in result, "epoch": epoch,
-                "host": client_host, "target": ftp_target}, sort_keys=True), encoding="utf-8")
+                "host": client_host, "target": ftp_target,
+                "ftps_chunks_v1": result.get("ftps_chunks_v1") is True}, sort_keys=True), encoding="utf-8")
         print("SIGNED_UNZIP_PREFLIGHT_OK: %s" % ftp_target)
         return
 
@@ -263,6 +264,7 @@ def main():
             sha.update(chunk)
     expected = sha.hexdigest()
     epoch_fields = {}
+    supports_chunks = False
     if EPOCH_FILE.is_file():
         captured = json.loads(EPOCH_FILE.read_text(encoding="utf-8"))
         epoch = captured.get("epoch")
@@ -272,12 +274,29 @@ def main():
             raise RuntimeError("Invalid captured Template Live Build epoch")
         if not captured["supported"] and needs_fence:
             raise RuntimeError("Live Build artifact needs an upgraded signed receiver; not deploying")
+        supports_chunks = captured.get("ftps_chunks_v1") is True
         if captured["supported"]:
             epoch_fields["live_epoch"] = epoch
     elif needs_fence:
         raise RuntimeError("Missing signed pre-build Live Build epoch; not deploying")
+    chunk_fields = {}
+    chunk_ticket_path = Path("source/.template-ftps-chunks.json")
+    if chunk_ticket_path.exists() or chunk_ticket_path.is_symlink():
+        if not supports_chunks or chunk_ticket_path.is_symlink() or not chunk_ticket_path.is_file():
+            raise RuntimeError("FTPS chunk ticket requires signed receiver support")
+        ticket = json.loads(chunk_ticket_path.read_text(encoding="utf-8"))
+        if not isinstance(ticket, dict):
+            raise RuntimeError("Invalid local FTPS chunk ticket")
+        count, sizes = ticket.get("chunk_count"), ticket.get("chunk_sizes")
+        if (ticket.get("format") != 1 or ticket.get("transport") != "ftps_chunks_v1"
+                or ticket.get("sha256") != expected or type(count) is not int or not 2 <= count <= 8
+                or not isinstance(sizes, list) or len(sizes) != count
+                or any(type(n) is not int or n <= 0 or n > 67108864 for n in sizes)
+                or sum(sizes) != archive.stat().st_size or sum(sizes) > 268435456):
+            raise RuntimeError("Invalid local FTPS chunk ticket")
+        chunk_fields = {"transport": "ftps_chunks_v1", "chunk_count": count, "chunk_sizes": sizes}
     result = signed_post(backend + "/template-unzip.php", token, {
-        "action": "unpack", **common, "sha256": expected, **epoch_fields,
+        "action": "unpack", **common, "sha256": expected, **epoch_fields, **chunk_fields,
     }, 180)
     if (result.get("host") != client_host or result.get("target") != ftp_target
             or result.get("sha256") != expected or result.get("files_activated", 0) < 2):

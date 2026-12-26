@@ -89,78 +89,204 @@ jobs:
         run: |
           set -euo pipefail
           test ! -d source/src/pages/api/auth/google
-      - name: Check signed unzip staging destination before any build or FTP
+      - name: Verify signed staging destination and read reusable inventory concurrently
+        id: signed_preflight
+        background: true
         shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m py_compile actions-hub/scripts/template-remote-unzip.py
-          python3 actions-hub/scripts/template-remote-unzip.py verify
-      - name: Read signed reusable-asset inventory (READ ONLY)
-        shell: bash
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           set +x
-          # WordPress publishes complete sitemap XML. The Astro build only copies it.
-          # Never read the currently deployed sitemap or its revision here.
-          python3 actions-hub/scripts/template-remote-unzip.py manifest
-      # GitHub-hosted runners are ephemeral: reuse downloaded packages
-      # keyed by the Astro production lockfile. Never cache node_modules or .env.
+          python3 -m py_compile actions-hub/scripts/template-remote-unzip.py
+          # Both calls are independent, read-only and authenticated.
+          # This whole step runs in the background while dependency/cache
+          # preparation continues; an explicit wait below still fails closed
+          # before Astro build or FTP.
+          verify_log="$(mktemp)"
+          inventory_log="$(mktemp)"
+          trap 'rm -f "$verify_log" "$inventory_log"' EXIT
+          python3 actions-hub/scripts/template-remote-unzip.py verify >"$verify_log" 2>&1 &
+          verify_pid=$!
+          python3 actions-hub/scripts/template-remote-unzip.py manifest >"$inventory_log" 2>&1 &
+          inventory_pid=$!
+          verify_status=0
+          inventory_status=0
+          wait "$verify_pid" || verify_status=$?
+          wait "$inventory_pid" || inventory_status=$?
+          cat "$verify_log"
+          cat "$inventory_log"
+          if (( verify_status != 0 || inventory_status != 0 )); then
+            echo "::error::Signed preflight or reusable asset inventory failed; deploy stopped."
+            exit 1
+          fi
+
       - name: Set up pnpm 9 (without installing project dependencies)
         uses: pnpm/action-setup@v4
         with:
           version: 9.15.9
           run_install: false
-      - name: Set up Node.js 24 with pnpm store cache
+
+      - name: Restore exact-lock node_modules
+        id: node_modules_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: source/node_modules
+          key: template-prod-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node24-pnpm9-${{ hashFiles('source/package.json', 'source/pnpm-lock.yaml') }}
+
+      - name: Set up Node.js 24 for exact node_modules cache hit
+        if: steps.node_modules_cache.outputs.cache-hit == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Node.js 24 with pnpm store fallback
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: pnpm
           cache-dependency-path: source/pnpm-lock.yaml
-      # Retain Astro's native .cache across fresh runners without Page/section filtering.
-      - name: Restore and update Astro cache
-        uses: actions/cache@v4
+
+      - name: Restore Astro cache read-only
+        id: astro_cache_restore
+        uses: actions/cache/restore@v4
         with:
           path: source/.cache
-          key: template-prod-dot-cache-v2-${{ runner.os }}-${{ github.run_id }}
+          key: template-prod-dot-cache-v3-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
+            template-prod-dot-cache-v3-${{ runner.os }}-
             template-prod-dot-cache-v2-${{ runner.os }}-
-      - name: Build Astro Production (incremental WordPress data cache)
+
+      - name: Fingerprint restored Astro cache
+        id: astro_cache_before
         shell: bash
         working-directory: source
         run: |
           set -euo pipefail
-          # Fresh GitHub runners install lftp on every run. Start that install
-          # alongside pnpm/Astro rather than serializing it after packaging.
-          # Deployment remains blocked until install succeeds and lftp exists.
-          ftps_install_pid=""
-          if ! command -v lftp >/dev/null 2>&1; then
-            (
-              sudo apt-get update -qq
-              sudo apt-get install -y -qq --no-install-recommends lftp
-            ) > "$RUNNER_TEMP/template-lftp-install.log" 2>&1 &
-            ftps_install_pid=$!
-          fi
-          # Restore verified pnpm store where available; recreate dependencies
-          # from the exact lockfile on every run. Cache miss is still safe.
-          pnpm install --frozen-lockfile --prefer-offline
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import hashlib, time
+          from pathlib import Path
+
+          root = Path('.cache')
+          started = time.monotonic()
+          digest = hashlib.sha256()
+          files = 0
+          total = 0
+          if root.is_dir():
+              for item in sorted(p for p in root.rglob('*') if p.is_file()):
+                  rel = item.relative_to(root).as_posix().encode()
+                  raw = item.read_bytes()
+                  digest.update(len(rel).to_bytes(4, 'big'))
+                  digest.update(rel)
+                  digest.update(len(raw).to_bytes(8, 'big'))
+                  digest.update(hashlib.sha256(raw).digest())
+                  files += 1
+                  total += len(raw)
+          print('fingerprint=' + digest.hexdigest())
+          print('files=' + str(files))
+          print('bytes=' + str(total))
+          print('elapsed_ms=' + str(round((time.monotonic() - started) * 1000)))
+          PY
+
+      - name: Install locked Astro dependencies on exact-cache miss
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        timeout-minutes: 12
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          echo "TEMPLATE_BUILD_STAGE=DEPENDENCIES_START $(date -u +%FT%TZ)"
+          timeout --signal=TERM --kill-after=15s 660s pnpm install --frozen-lockfile --prefer-offline
+          echo "TEMPLATE_BUILD_STAGE=DEPENDENCIES_EXIT $(date -u +%FT%TZ)"
+
+      - name: Validate exact dependency tree
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          test -x node_modules/.bin/astro
+          pnpm exec astro --version
+          echo "TEMPLATE_NODE_MODULES_CACHE_HIT=${{ steps.node_modules_cache.outputs.cache-hit }}"
+          du -sb node_modules | awk '{print "TEMPLATE_NODE_MODULES_BYTES="$1}'
+
+      - name: Wait for signed staging preflight before Astro build
+        wait: signed_preflight
+      - name: Build Astro Production (incremental WordPress data cache)
+        timeout-minutes: 22
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
           printf '%s\n' "$ENV_FILE" > .env
-          # Keep original Astro build settings from ENV_FILE and WordPress.
-          # Unit tests run separately in non-deploy CI, not in every build.
-          pnpm run build-git
+          echo "TEMPLATE_BUILD_STAGE=ASTRO_START $(date -u +%FT%TZ)"
+          timeout --signal=TERM --kill-after=15s 1200s pnpm run build-git
+          echo "TEMPLATE_BUILD_STAGE=ASTRO_PROCESS_EXIT $(date -u +%FT%TZ)"
+      - name: Fingerprint Astro cache after build
+        id: astro_cache_after
+        shell: bash
+        working-directory: source
+        env:
+          PRE_FINGERPRINT: ${{ steps.astro_cache_before.outputs.fingerprint }}
+          MATCHED_CACHE_KEY: ${{ steps.astro_cache_restore.outputs.cache-matched-key }}
+          CACHE_V3_PREFIX: template-prod-dot-cache-v3-${{ runner.os }}-
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, time
+          from pathlib import Path
+
+          root = Path('.cache')
+          started = time.monotonic()
+          digest = hashlib.sha256()
+          files = 0
+          total = 0
+          if root.is_dir():
+              for item in sorted(p for p in root.rglob('*') if p.is_file()):
+                  rel = item.relative_to(root).as_posix().encode()
+                  raw = item.read_bytes()
+                  digest.update(len(rel).to_bytes(4, 'big'))
+                  digest.update(rel)
+                  digest.update(len(raw).to_bytes(8, 'big'))
+                  digest.update(hashlib.sha256(raw).digest())
+                  files += 1
+                  total += len(raw)
+          fingerprint = digest.hexdigest()
+          previous = os.environ.get('PRE_FINGERPRINT', '')
+          matched = os.environ.get('MATCHED_CACHE_KEY', '')
+          prefix = os.environ.get('CACHE_V3_PREFIX', '')
+          unchanged = fingerprint == previous
+          already_v3 = bool(prefix and matched.startswith(prefix))
+          save_required = (not unchanged) or (not already_v3)
+          elapsed = round((time.monotonic() - started) * 1000)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as out:
+              out.write('fingerprint=' + fingerprint + '\n')
+              out.write('files=' + str(files) + '\n')
+              out.write('bytes=' + str(total) + '\n')
+              out.write('elapsed_ms=' + str(elapsed) + '\n')
+              out.write('unchanged=' + ('true' if unchanged else 'false') + '\n')
+              out.write('save_required=' + ('true' if save_required else 'false') + '\n')
+          print('TEMPLATE_DOT_CACHE_AFTER files=%d bytes=%d hash_ms=%d unchanged=%d save_required=%d' % (
+              files, total, elapsed, 1 if unchanged else 0, 1 if save_required else 0))
+          PY
+
+      - name: Validate compiled Astro dist output
+        timeout-minutes: 3
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
           node --check dist/server/entry.mjs
           test -s dist/client/index.html
           test -s dist/server/entry.mjs
-          # Generic SSR entrypoint is mandatory.
-          test -s dist/server/entry.mjs
-          if [[ -n "$ftps_install_pid" ]]; then
-            if ! wait "$ftps_install_pid"; then
-              cat "$RUNNER_TEMP/template-lftp-install.log"
-              echo "::error::Unable to prepare encrypted FTPS client"
-              exit 1
-            fi
-          fi
-          command -v lftp >/dev/null 2>&1 || { echo "::error::Missing encrypted FTPS client"; exit 1; }
+          echo "TEMPLATE_BUILD_STAGE=DIST_CHECKS_PASS $(date -u +%FT%TZ)"
           echo "Build source SHA: $(git rev-parse HEAD) (master)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Validate built-in Python FTPS upload client
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile actions-hub/scripts/template-resumable-ftps.py
+          echo "TEMPLATE_BUILD_STAGE=PYTHON_FTPS_READY $(date -u +%FT%TZ)"
       - name: Package only compiled staging output (strictly no .env)
         shell: bash
         working-directory: source
@@ -286,9 +412,37 @@ jobs:
                   if required not in names:raise RuntimeError('Missing staged bundle file: '+required)
           print('PASS: ZIP contains dev server/client and provenance, no private environment file.')
           PY
-      - name: Upload compiled staging archive by FTP-TLS
+      - name: Upload compiled staging archive by Python FTP_TLS
+        timeout-minutes: 7
         shell: bash
-        run: bash actions-hub/scripts/template-resumable-ftp.sh
+        run: |
+          set -euo pipefail
+          echo "TEMPLATE_BUILD_STAGE=PYTHON_FTPS_UPLOAD_START $(date -u +%FT%TZ)"
+          timeout --signal=TERM --kill-after=10s 360s python3 -u actions-hub/scripts/template-resumable-ftps.py
+          echo "TEMPLATE_BUILD_STAGE=PYTHON_FTPS_UPLOAD_EXIT $(date -u +%FT%TZ)"
       - name: Verify provenance and activate staging bundle using signed PHP rollback
         shell: bash
         run: python3 actions-hub/scripts/template-remote-unzip.py unpack
+
+      - name: Save exact-lock node_modules after successful deploy
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: source/node_modules
+          key: template-prod-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node24-pnpm9-${{ hashFiles('source/package.json', 'source/pnpm-lock.yaml') }}
+
+      - name: Save Astro cache only when content changed or v3 migration is needed
+        if: steps.astro_cache_after.outputs.save_required == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: source/.cache
+          key: template-prod-dot-cache-v3-${{ runner.os }}-${{ steps.astro_cache_after.outputs.fingerprint }}
+
+      - name: Report warm cache reuse
+        if: steps.astro_cache_after.outputs.save_required != 'true'
+        shell: bash
+        run: |
+          echo "TEMPLATE_DOT_CACHE_SAVE=SKIPPED_UNCHANGED"
+          echo "TEMPLATE_NODE_MODULES_CACHE_HIT=${{ steps.node_modules_cache.outputs.cache-hit }}"
