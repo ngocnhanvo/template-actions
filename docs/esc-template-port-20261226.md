@@ -23,4 +23,29 @@ Transfer reusable ESC.vn updates to Template Astro, PHP and Actions. Preserve pr
 Feature branches `port/esc-{security,live,builder,ai}-20261226` are separate from integration branch `port/esc-integrated-20261226` in each repository. Each change will be diff-reviewed; overlapping paths require explicit reconciliation. Run source regression, PHP/JS syntax, offline Mini/Live fixtures, signed deployment transport contracts, WordPress sitemap source, synthetic Chromium Builder and chatbox contracts and new feature-specific tests on the exact integrated SHAs. Only fast-forward source branches after verification; do not dispatch production or deploy. Sync Astro github branch if its current HEAD is an ancestor. Clearly report any unverified test/feature.
 
 ## Current checkpoint
-Integration branches created from exact baselines. The four implementation work packages are in progress; no default refs or production altered.
+All four work packages integrated. Exact source acceptance pins:
+- Template Astro: `c4cc744ea6685514cbbd4a95fa104bc81fd6b9e7`
+- Template PHP: `b73c1563407d73a666f141227d97892d41fe5da1`
+- Actions source contract commit: `f83a6e213ffb21baae466cc1bdb6f1f037f5d164`
+- Original Visual Builder browser fixture dependency correction: `6fe3501f29c89d88f37363d01677400d8163ef6b`
+
+Final offline verification (7/7 success, no production operations):
+- [ESC port - template-mini-staging-ci (NO PRODUCTION)](https://github.com/ngocnhanvo/template-actions/actions/runs/51916115553): PASS
+- [ESC port - template-source-regression (NO PRODUCTION)](https://github.com/ngocnhanvo/template-actions/actions/runs/51916115585): PASS
+- [ESC port feature fixtures (NO PRODUCTION)](https://github.com/ngocnhanvo/template-actions/actions/runs/51916115546): PASS
+- [ESC port - template-wordpress-sitemap-ci (NO PRODUCTION)](https://github.com/ngocnhanvo/template-actions/actions/runs/51916115538): PASS
+- [ESC port - template-chatbox-ci (NO PRODUCTION)](https://github.com/ngocnhanvo/template-actions/actions/runs/51916115544): PASS
+- [ESC port - template-deploy-contract-ci (NO PRODUCTION)](https://github.com/ngocnhanvo/template-actions/actions/runs/51916115543): PASS
+- [ESC port - template-visual-builder-ci (NO PRODUCTION)](https://github.com/ngocnhanvo/template-actions/actions/runs/51916413085): PASS
+- Astro: 51 Vitest files / 293 tests plus 9 Node-native tests, all passed.
+- Fake provider: 20 sequential and 20 simultaneous requests share one successful two-stage Agent turn per exact message; zero real provider calls. Locale/prompt/RAG, spam/context, quota and UUID partition tests pass.
+- Visual Builder: actual PHP callbacks + synthetic Chromium save and readback, row-only refresh, nested delete isolation, column identities, 24 local entrypoint includes and seasonal fixtures passed.
+- Live Build: nested dependency/guards, exact revision and epoch, signed staging/overlay, SEO and product/post/page fixtures, timer and existing Full Build transport verified offline.
+- Standalone source and portable deployment allowlist updated. No FTP, deployment dispatch, real LLM calls, production data writes or live-site acceptance.
+
+## Operator prerequisites (when the site is available)
+- Provision a unique strong `ESC_SESSION_SECRET` **in the Template Node runtime environment**, separate from Vite/build inputs. Missing or invalid runtime key fails closed. Legacy unsigned cookies are intentionally invalid.
+- Keep project-owned LLM keys and provider priorities in Template settings; no credentials copied. CAPTCHA/proxy-IP trust remains opt-in until verified.
+- Live Build is disabled by default. With deployment path restored, provision the private work spool, tenant settings/signing and validate Page/Product/Post/ESC Table publication before enabling. The seasonal scheduler and independent clone renderer likewise require tenant-specific verified adapters; do not enable automatically.
+- Manual PHP release has a fixed allowlist for reusable changed runtime files, validates destination identity/paths, hash/readback and rollback; no release invoked during this port. If the production site is repaired, perform real-site acceptance before enabling the features.
+- Source branches can be promoted without triggering production; retain isolated integration branch and exact CI history for rollback/reference. One-time CI workflow files are removed from the default branch; manual source QA remains available via `template-feature-fixtures-ci.yml`.

@@ -18,7 +18,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s scripts/template-mini -v
+      - run: |
+          python3 -m unittest discover -s scripts/template-mini -v
+          python3 tests/template-live-epoch.test.py
   php:
     runs-on: ubuntu-latest
     timeout-minutes: 7
@@ -26,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-php
-          ref: 04b5db3372f83a206ead6941dcb112624c2a33da
+          ref: b73c1563407d73a666f141227d97892d41fe5da1
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
       - run: |
@@ -34,6 +36,7 @@ jobs:
           php -l wp-content/mu-plugins/template-mini.php
           php -l wp-content/mu-plugins/template-mini/journal.php
           php tests/template-mini-events.test.php
+          php tests/template-live-build.test.php
   astro:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -41,7 +44,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-astro
-          ref: 5cc352f9990e1b755fbcdc43af7dc5f1ddebc919
+          ref: c4cc744ea6685514cbbd4a95fa104bc81fd6b9e7
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
       - uses: pnpm/action-setup@v4
