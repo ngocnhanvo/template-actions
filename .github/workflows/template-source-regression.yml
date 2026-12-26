@@ -68,6 +68,10 @@ jobs:
           echo "TEMPLATE_TESTED_PHP_SHA=$(git -C source-php rev-parse HEAD)"
           php -l source-php/wp-content/mu-plugins/template-rest-root-index-cache.php
           php source-php/tests/template-rest-product-parity.php
+          php -l source-php/wp-content/mu-plugins/esc-product-preview-snapshot.php
+          php -l source-php/wp-content/mu-plugins/esc-product-media-revisions.php
+          php source-php/tests/template-product-preview-snapshot.php
+          php source-php/tests/template-product-media-revisions.php
           php source-php/tests/template-tenant-isolation.test.php
           php source-php/tests/template-agent-material.test.php
           php source-php/wp-content/mu-plugins/tests/esc-agent-product-spec-regression.php

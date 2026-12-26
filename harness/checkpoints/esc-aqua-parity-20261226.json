@@ -11,7 +11,7 @@
     },
     "ngocnhanvo/template-php": {
       "branch": "master",
-      "sha": "1a7ea6b67a3ad8ca634e70c33036a7bf6c75c292"
+      "sha": "e061479b281c82bc296d1a9aecbe3a3d4b9ceb92"
     }
   },
   "decisions": [
@@ -42,6 +42,10 @@
     {
       "decision": "Product preview implemented on isolated branches; PHP snapshot test red 51965704934→green 51965804160. PHP admin link added 0346bcf, Astro route ab1c088.",
       "reason": "Avoid Aqua static uploads that may leak stale private products; only anonymous canonical Product, exact current slug/status/password, 60s transient, invalidate Product/variation/meta/log; generic tenant route and selected language. No customer credentials."
+    },
+    {
+      "decision": "Exact master baseline regression 51965658150 PASS; Product preview source 51966006663 PASS, PHP admin link 51965942263 PASS; media opaque revision 51966244044 PASS. PHP group1 source e061479b; precise per-media Astro reconciliation dev 20d18177.",
+      "reason": "Template Product modified with identical image versions skips Sharp; same URL version bump or missing exact stem forces it, legacy unknown versions conservatively refresh."
     }
   ],
   "checks": {
@@ -59,5 +63,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Check exact master CI 27d3e24 and PHP preview 0346bcf, Astro dev ab1c088 tests/compile. Port only validated preview files to master. Per-media fingerprints, RAG/AI/WebMCP and Commerce still pending."
+  "next_step": "Verify source CI for dev 20d18177 and PHP e061479b, port tested Astro preview+media source to master. Then group2 Local RAG+admin AI/MCP/OAuth/WebMCP and group3 commerce. No deploy yet."
 }
