@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install only TEMPLATE's GitHub Trigger + signed unzip PHP via verified FTPS.
+"""Install explicitly allowlisted reusable TEMPLATE PHP and admin assets via verified FTPS.
 
 One-shot release: input is checked-out template-php/master, target is the validated
 TEMPLATE WordPress docroot. STOR temporary + verified readback; old files are renamed
@@ -19,6 +19,40 @@ from urllib.parse import urlsplit
 SOURCE = Path("source-php")
 FILES = (
     "template-image-delta.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/PublicChatGuard.php",
+    "wp-content/plugins/esc-table/admin/js/esc-column-schema.js",
+    "wp-content/plugins/esc-table/includes/esc-column-schema.php",
+    "wp-content/plugins/esc-table/includes/esc-mini-dependency-contracts.php",
+    "wp-content/plugins/esc-visual-builder/includes/seasonal-scheduler.php",
+    "wp-content/plugins/esc-visual-builder/includes/seasonal-settings-ui.php",
+    "wp-content/plugins/esc-visual-builder/includes/seasonal-settings.php",
+    "wp-content/plugins/esc-visual-builder/includes/section-visibility.php",
+    "wp-content/plugins/esc-visual-builder/includes/site-config.php",
+    "wp-content/mu-plugins/esc-agent-admin-history.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/Agent.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/ChatEventStream.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/KnowledgeAwarePlanner.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/LlmProviderConfig.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/Planner.php",
+    "wp-content/mu-plugins/esc-agent/src/Core/TelemetryPlanner.php",
+    "wp-content/mu-plugins/esc-multilingual-admin.php",
+    "wp-content/mu-plugins/esc-visual-builder-page-shortcut.php",
+    "wp-content/mu-plugins/template-agent-public-settings.php",
+    "wp-content/mu-plugins/template-editorial-ai/admin.php",
+    "wp-content/plugins/esc-table/classes/class-import.php",
+    "wp-content/plugins/esc-table/models/model-table.php",
+    "wp-content/plugins/esc-table/views/view-edit.php",
+    "wp-content/plugins/esc-visual-builder/includes/change-index.php",
+    "wp-content/plugins/esc-visual-builder/includes/item-manager.php",
+    "wp-content/plugins/esc-visual-builder/includes/item-section-ui.php",
+    "wp-content/themes/vibe-code-theme/inc/tablepress/index.php",
+    "wp-content/themes/vibe-code-theme/inc/tablepress/wysiwyg.php",
+    "wp-content/themes/vibe-code-theme/mce.css",
+    "wp-content/mu-plugins/esc-agent.php",
+    "wp-content/plugins/esc-table/controllers/controller-admin_ajax.php",
+    "wp-content/plugins/esc-table/esc-table.php",
+    "wp-content/plugins/esc-visual-builder/esc-visual-builder.php",
     "wp-content/plugins/github-trigger/vcs-mini-events.php",
     "wp-content/plugins/github-trigger/esc-live-fence.php",
     "wp-content/plugins/github-trigger/esc-live-products.php",
@@ -114,6 +148,11 @@ try:
         in_dir(root+"/wp-content/mu-plugins")
         ftp.mkd("template-mini")
         in_dir(mini_dir)
+    # Fail before touching files if any optional component is not installed.
+    for rel in FILES:
+        directory=root+"/"+str(Path(rel).parent).replace("\\","/")
+        if directory.endswith("/."):directory=root
+        in_dir(directory)
     for rel in FILES:
         directory=root+"/"+str(Path(rel).parent).replace("\\","/")
         if directory.endswith("/."):directory=root

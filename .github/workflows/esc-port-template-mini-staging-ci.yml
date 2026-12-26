@@ -1,0 +1,58 @@
+name: ESC port - template-mini-staging-ci (NO PRODUCTION)
+on:
+  push:
+    branches: [port/esc-integrated-20261226]
+    paths:
+      - '.github/workflows/esc-port-template-mini-staging-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s scripts/template-mini -v
+          python3 tests/template-live-epoch.test.py
+  php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 4c308288db6272007a17aead97067679ef133023
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - run: |
+          git rev-parse HEAD
+          php -l wp-content/mu-plugins/template-mini.php
+          php -l wp-content/mu-plugins/template-mini/journal.php
+          php tests/template-mini-events.test.php
+          php tests/template-live-build.test.php
+  astro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: 39328f0497215a1f53861b678c46a2397ec00b90
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          git rev-parse HEAD
+          pnpm install --frozen-lockfile
+          pnpm exec vitest run src/lib/wordpress/miniBuildMetadata.test.ts scripts/ssr-product-catalog.test.ts
+          node scripts/template-mini-fragment.mjs --batch-probe

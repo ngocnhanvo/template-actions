@@ -1,0 +1,81 @@
+name: ESC port feature fixtures (NO PRODUCTION)
+on:
+  push:
+    branches: [port/esc-integrated-20261226]
+    paths: ['.github/workflows/esc-port-feature-fixtures.yml']
+permissions:
+  contents: read
+jobs:
+  php-guard-builder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: guard_test
+          MYSQL_DATABASE: guard_test
+          MYSQL_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 4c308288db6272007a17aead97067679ef133023
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          php tests/template-security-wordpress.test.php
+          php tests/template-agent-public-settings.test.php
+          php tests/template-agent-public-guard.test.php
+          php tests/template-agent-stream.test.php
+          php tests/template-live-build.test.php
+          php tests/template-mini-events.test.php
+          php wp-content/plugins/github-trigger/tests/build-status-portable.test.php
+          php wp-content/plugins/github-trigger/tests/build-status-regression.php
+          php wp-content/plugins/esc-table/tests/column-schema.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
+          php wp-content/plugins/esc-visual-builder/tests/column-schema-version.test.php
+          php wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php
+          php wp-content/plugins/esc-visual-builder/tests/seasonal-settings-batch.php
+          php wp-content/plugins/esc-visual-builder/tests/seasonal-scheduler.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-ui-script.test.php | node --check
+          test ! -e esc-tool/image.php
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 4c308288db6272007a17aead97067679ef133023
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-php
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: 39328f0497215a1f53861b678c46a2397ec00b90
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-astro
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --prefix .qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0 esbuild@0.25.5
+      - run: |
+          set -euo pipefail
+          ROOT="$PWD"
+          cd source-php
+          NODE_PATH="$ROOT/.qa/node_modules" node wp-content/plugins/esc-table/tests/column-schema.browser.cjs
+          cd "$ROOT/source-astro"
+          "$ROOT/.qa/node_modules/.bin/esbuild" src/lib/wordpress/builderItemAjax.ts --bundle --format=esm --outfile="$RUNNER_TEMP/item-ajax.mjs"
+          "$ROOT/.qa/node_modules/.bin/esbuild" src/lib/wordpress/builderSectionDrafts.ts --bundle --format=esm --outfile="$RUNNER_TEMP/delete-mark.mjs"
+          PLAYWRIGHT_PACKAGE="$ROOT/.qa/node_modules/playwright" node scripts/template-builder-item-ajax.browser.mjs "$RUNNER_TEMP/item-ajax.mjs"
+          PLAYWRIGHT_PACKAGE="$ROOT/.qa/node_modules/playwright" node scripts/template-builder-delete-mark.browser.mjs "$RUNNER_TEMP/delete-mark.mjs"

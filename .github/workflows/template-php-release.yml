@@ -46,6 +46,14 @@ jobs:
           php -l source-php/wp-content/mu-plugins/esc-security-hardening.php
           php source-php/tests/template-security-wordpress.test.php
           php source-php/tests/template-tenant-isolation.test.php
+          php source-php/tests/template-agent-public-settings.test.php
+          php source-php/tests/template-agent-stream.test.php
+          php source-php/wp-content/plugins/esc-table/tests/column-schema.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/seasonal-settings-batch.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/seasonal-scheduler.test.php
           php -l source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
           php source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
           test "$(cat source-php/template-unzip-v2.ready)" = 'TEMPLATE_ASTRO_UNZIP_PROTOCOL=2'
