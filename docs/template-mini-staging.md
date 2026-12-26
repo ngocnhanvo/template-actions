@@ -1,8 +1,6 @@
 # Template Mini Build: isolate and replay before release
 
-This is a **staging/source port**, not a publisher. Default: no WP hooks, no SSG
-markers, no automatic queue, no write to any site and no change to Full Build.
-Do not add the journal to the legacy production PHP release allowlist.
+Historical stage/replay qualification below remains supported. The new runtime port is an opt-in source feature; the default remains no Live hooks, no Live SSG markers, no live queue and no overlay. The existing Full Build signed release flow stays intact. Do not turn on the capability without the acceptance gates below.
 
 ## Ported from ESC.vn
 - ESC PHP revision/CAS journal: 20cdf52df95248b0be88b4243e86b695a9f436c9.
@@ -63,11 +61,14 @@ Do not add the journal to the legacy production PHP release allowlist.
    use the unchanged existing Full pathway, not that this tool dispatched it.
 
 ## Acceptance boundary
-This port does not supply a trusted **site adapter** that fetches staging
-inputs, binds proof to published WP revisions, signs/activates/rolls back a
-release, or automatically dispatches builds. Proof and caller are trusted
-inputs for isolated staging, not release authority. Re-run against the real
-Template staging pair with actual locale/routes and untouched companion
-data, run independent fresh Full parity, rehearse rollback, then separately
-design the authenticated site-specific release adapter. Never use the
-manual staging software as an instruction to enable live Mini.
+Offline replay remains private. The new Live adapter renders original Astro components with a private 0600, single-use spool ticket, exact revision ACK/CAS and authenticated Full Build epoch. It is not automatically enabled or qualified for a real tenant. Re-run against the actual paired staging installations when available, compare with an independent fresh Full build, and rehearse rollback before enabling.
+
+
+## Runtime port qualification (not deployed)
+- Build-time: set `TEMPLATE_LIVE_BUILD=1` in the chosen tenant's environment only after the upgraded signed receiver is ready. Runtime Node needs `TEMPLATE_LIVE_BUILD=1` in its private process environment, not a public .env.
+- WordPress: set boolean `TEMPLATE_LIVE_BUILD` only on the chosen installation. The admin **Settings → Live Build** checkbox remains off. Source uses `get_site_domain()`, WordPress uploads and the paired tenant domains directory. Do not copy source tenant secrets, IDs or paths. If configured, the private directory is the frontend sibling `.template-live` with mode 0700 and no symlink; both processes must be able to access it without broadening access.
+- Source qualification: `node --test tests/template-live-build.test.mjs` (Astro); `php tests/template-live-build.test.php` and `php tests/template-mini-events.test.php` (PHP); `python3 tests/template-live-epoch.test.py` (Actions). Also run all preexisting source regression, Astro compiler fragment probe and package build using the tenant-specific staging config.
+- Existing Page editorial text/CSS/SEO changes only; preserve routes, locale, action, label, slugs, explicit shortcode layout, H1 shape and source identity. Creating/deleting/renaming/unpublishing, global and unindexed consumers, new bundles/scripts, ambiguous/missing table references, and protected pages remain parked for manual Full Build. Mini never triggers Full Build automatically.
+- Verify Product group changes, tombstones, Post fixed/API-dependent mounts, ESC Table nested dependencies, duplicate/mixed-case checks, hide/unhide per Page/global, exact media filenames and slider interactions in both locales. Validate independent source readback, including second edits while a worker is rendering.
+- Full Build preflight captures the signed `live_epoch` before compiling. Receiver rejects mismatched epoch under the existing activation lock, never overrides a newer Live publication. Full activation generates a fresh release identity and old overlay becomes ineligible. The Live CAS journal is separate from Full Build cache logs; Live ACK cannot consume Full Build invalidations.
+- If the staging domain or runtime is inaccessible, preserve offline CI results as source qualification only. Keep the checkbox and configuration off; do not deploy, write CMS records, or manufacture a success claim.
