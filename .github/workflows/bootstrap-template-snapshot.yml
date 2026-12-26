@@ -1,0 +1,135 @@
+name: Initialize Mua Vang from verified Template snapshots
+on:
+  push:
+    branches: ['bootstrap/muavang-20261226']
+    paths: ['.github/workflows/bootstrap-template-snapshot.yml']
+permissions:
+  contents: read
+concurrency:
+  group: muavang-template-initialization
+  cancel-in-progress: false
+jobs:
+  initialize:
+    if: github.repository == 'ngocnhanvo/template-actions' && github.ref == 'refs/heads/bootstrap/muavang-20261226'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    env:
+      SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
+    steps:
+      - name: Copy immutable source snapshots without history or secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$SOURCE_REPO_PAT" ]; then echo "SOURCE_REPO_PAT is not configured on Template Actions"; exit 1; fi
+          export GIT_TERMINAL_PROMPT=0
+          export GIT_AUTHOR_NAME='Mua Vang source initialization' GIT_AUTHOR_EMAIL='37570235+ngocnhanvo@users.noreply.github.com'
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          ROOT=$(mktemp -d)
+          trap 'rm -rf "$ROOT"' EXIT
+          cd "$ROOT"
+          cat > askpass <<'SH'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' 'x-access-token';;
+            *Password*) printf '%s\n' "$SOURCE_REPO_PAT";;
+            *) exit 1;;
+          esac
+          SH
+          chmod 700 askpass
+          export GIT_ASKPASS="$ROOT/askpass"
+          for kind in astro php actions; do
+            case "$kind" in
+              astro) branch=master; expected=c4cc744ea6685514cbbd4a95fa104bc81fd6b9e7;;
+              php) branch=master; expected=b73c1563407d73a666f141227d97892d41fe5da1;;
+              actions) branch=main; expected=4d4747a0a57a01300d3a1d8abeda1c13355aa706;;
+            esac
+            git clone -q --depth=1 --branch "$branch" "https://github.com/ngocnhanvo/template-$kind.git" "template-$kind"
+            test "$(git -C "template-$kind" rev-parse HEAD)" = "$expected"
+            echo "SOURCE $kind $expected"
+            target="https://github.com/ngocnhanvo/muavangcom-$kind.git"
+            existing=$(git ls-remote --heads "$target")
+            if [ "$kind" = actions ]; then
+              test "$(printf '%s\n' "$existing" | awk '$2=="refs/heads/main"{print $1}')" = "403e41c85e6db05164e2e1752d5c15e37aeb72db"
+              git clone -q --depth=1 --branch main "$target" "$kind"
+              git -C "$kind" rm -qr .
+            else
+              test -z "$existing"
+              git init -q -b main "$kind"
+              git -C "$kind" remote add origin "$target"
+            fi
+            git -C "template-$kind" archive "$expected" | tar -x -C "$kind"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, json
+          source_ids = {'astro':'c4cc744ea6685514cbbd4a95fa104bc81fd6b9e7','php':'b73c1563407d73a666f141227d97892d41fe5da1','actions':'4d4747a0a57a01300d3a1d8abeda1c13355aa706'}
+          def bind(s):
+              return re.sub(r'ngocnhanvo/template-(astro|php|actions)',r'ngocnhanvo/muavangcom-\1',s)
+          def edit(p, transform):
+              s=p.read_text(encoding='utf-8')
+              t=transform(s)
+              if t!=s: p.write_text(t,encoding='utf-8')
+          for kind in ('astro','php','actions'):
+              for name in ('AGENTS.md','README.md'):
+                  p=Path(kind)/name
+                  edit(p,lambda s:bind(s).replace('master','main').replace('Template Astro','Mua Vang Astro').replace('Template PHP','Mua Vang PHP').replace('Template Actions','Mua Vang Actions').replace('(\x60github\x60 = Development/Test, \x60main\x60 = Production)','(\x60main\x60 = Production)').replace('\x60github\x60 = development/test; \x60main\x60 = production source.','\x60main\x60 = production source.').replace('The older \x60github\x60 branch is not a source for cloning or deployment.','All source repositories use \x60main\x60.').replace("'template-actions'","'muavangcom-actions'"))
+          actions=Path('actions')
+          for p in (actions/'.github/workflows').glob('*.yml'):
+              def workflow(s):
+                  s=bind(s)
+                  s=re.sub(r'\bmaster\b','main',s)
+                  s=s.replace('astro_ref: [main, github]','astro_ref: [main]')
+                  for v in source_ids.values(): s=s.replace('ref: '+v,'ref: main')
+                  return s
+              edit(p,workflow)
+          for name in ('scripts/dispatch-bridge.py','scripts/template-remote-unzip.py','scripts/template-published-sitemap-revision.py','scripts/template-php-live-release.py','tests/template-live-epoch.test.py','harness/checkpoint.py','harness/test_checkpoint.py','harness/README.md','harness/checkpoint.example.json','docs/dispatch-bridge.md'):
+              p=actions/name
+              edit(p,lambda s: re.sub(r'\bmaster\b','main',bind(s)))
+          edit(actions/'scripts/test_dispatch_bridge.py',lambda s:bind(s).replace('_branch="master"','_branch="main"').replace('Source master changed','Source main changed').replace('template.example.invalid','muavang.ap.vn'))
+          p=actions/'dispatch-bridge.config.json'
+          config=json.loads(p.read_text())
+          config['actions_repo']='ngocnhanvo/muavangcom-actions'
+          config['enabled']=False
+          for kind in ('php','astro'):
+              config[kind]['source_repo']='ngocnhanvo/muavangcom-'+kind
+              config[kind]['source_branch']='main'
+          config['astro']['client_payload']['site_domain']='muavang.ap.vn'
+          p.write_text(json.dumps(config,indent=2)+'\n')
+          for path in (actions/'harness/checkpoints').glob('*.json'): path.unlink()
+          (actions/'harness/checkpoints/.gitkeep').touch()
+          old=actions/'chatgpt/latest-response.md'
+          if old.exists(): old.unlink()
+          doc=actions/'docs/muavang-initialization.md'
+          doc.write_text('# Mua Vang initial source snapshot\n\n'+'\n'.join('- '+k+': ngocnhanvo/template-'+k+'@'+v for k,v in source_ids.items())+'\n\nTarget repositories: ngocnhanvo/muavangcom-{astro,php,actions}, main.\nFrontend: https://muavang.ap.vn\nWordPress: https://admin.muavang.ap.vn\nApproved visual reference: https://ngocnhanvo.github.io/design-showcase/mua-vang/\n\nSource snapshot only. No old Git history, DB, copied credentials, hosting changes or deployment. Bridge remains disabled until independently configured and verified. WordPress remains the source of content and navigation. Build the new theme using ESC Table/Visual Builder, preserve original asset filenames. Before first release configure project-specific ENV_FILE, GitHub trigger destination, source PAT, FTP, runtime session secret and WordPress content. Do not activate Live Build before verifying project configuration. No production acceptance is claimed.\n')
+          for kind in ('astro','php','actions'):
+              base=Path(kind)
+              forbidden=[]
+              for p in base.rglob('*'):
+                  if '.git' in p.parts or not p.is_file(): continue
+                  rel=p.relative_to(base)
+                  n=p.name.lower()
+                  if n=='.env' or n=='wp-config.php' or re.search(r'\.sql(?:\.gz|\.zip)?$',n) or n in ('esc-github-trigger-token.php','.npmrc.local') or n.endswith(('.pem','.pfx','.key')):
+                      forbidden.append(str(rel))
+              if forbidden: raise SystemExit(f'{kind}: unexpected credential/database file paths: '+', '.join(forbidden[:20]))
+          for p in (actions/'.github/workflows').glob('*.yml'):
+              s=p.read_text()
+              assert not re.search(r'ngocnhanvo/template-(?:astro|php|actions)',s),p
+              assert not re.search(r'(?m)^\s*ref:\s*(?:master|github|[0-9a-f]{40})\s*$',s),p
+          assert not config['enabled']
+          print('SNAPSHOT_BINDINGS_PASS')
+          PY
+          for kind in astro php actions; do
+            git -C "$kind" add -f -A
+            git -C "$kind" commit -qm "Initialize Mua Vang from verified Template snapshot"
+            echo "PREPARED $kind $(git -C "$kind" rev-parse HEAD) files=$(git -C "$kind" ls-files | wc -l)"
+          done
+          (cd php && php tests/template-tenant-isolation.test.php && php tests/template-security-wordpress.test.php && php tests/template-live-build.test.php)
+          (cd actions && python3 scripts/test_dispatch_bridge.py && python3 -m unittest discover -s harness -p 'test_checkpoint.py' && python3 tests/template-live-epoch.test.py)
+          for kind in astro php actions; do
+            git -C "$kind" push -q origin HEAD:refs/heads/main
+            expected=$(git -C "$kind" rev-parse HEAD)
+            actual=$(git -C "$kind" ls-remote origin refs/heads/main | cut -f1)
+            test "$expected" = "$actual"
+            echo "VERIFIED $kind $actual"
+          done
+          echo "ALL THREE SOURCE SNAPSHOTS VERIFIED; NO DEPLOYMENT"
