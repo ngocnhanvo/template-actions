@@ -1,0 +1,49 @@
+name: ESC port early AI and builder tests (NO PRODUCTION)
+on:
+  push:
+    branches: [port/esc-integrated-20261226]
+    paths: ['.github/workflows/esc-port-early-ai-builder.yml']
+permissions:
+  contents: read
+jobs:
+  agent-fake-provider:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: guard_test
+          MYSQL_DATABASE: guard_test
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 5120da03802f783cf71913b0b0a6a9c37e15c465
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - run: |
+          php -m | grep -i pdo_mysql
+          php tests/template-agent-public-guard.test.php
+          php tests/template-agent-stream.test.php
+  builder-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 263ce8526cd4e389595503c6fe46ccaef4add821
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          php wp-content/plugins/esc-table/tests/column-schema.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
+          php wp-content/plugins/esc-visual-builder/tests/column-schema-version.test.php
+          php wp-content/plugins/esc-visual-builder/tests/item-ui-script.test.php | node --check
