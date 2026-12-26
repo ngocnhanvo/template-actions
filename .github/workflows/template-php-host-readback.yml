@@ -47,15 +47,87 @@ jobs:
                   print('PUBLIC_WP_LOGIN_HTTP='+str(response.status))
           except Exception as e:
               print('PUBLIC_WP_LOGIN_RESULT='+str(getattr(e,'code',type(e).__name__)))
+          # Public static assets provide independent readback even if FTP is unavailable.
+          public_paths=[
+              'wp-content/plugins/github-trigger/vcs-build-trigger.js',
+              'wp-content/plugins/esc-table/admin/js/esc-column-schema.js',
+              'wp-content/themes/vibe-code-theme/mce.css',
+              'wp-includes/js/jquery/jquery.min.js',
+              'template-unzip-v2.ready',
+          ]
+          for p in public_paths:
+              if not (source/p).is_file(): continue
+              try:
+                  req=Request('https://'+target+'/'+p+'?source-audit='+sha[:12],headers={'Accept-Encoding':'identity','Cache-Control':'no-cache','User-Agent':'Template source verification'})
+                  with client.open(req,timeout=15) as res:
+                      body=res.read(8*1024*1024)
+                      mime=res.headers.get('Content-Type','')
+                      if res.status!=200 or 'text/html' in mime or body.lstrip()[:20].lower().startswith((b'<!doctype html',b'<html')):
+                          print('PUBLIC_ASSET NOT_SOURCE '+p)
+                      else:
+                          status='MATCH' if hashlib.sha256(body).hexdigest()==hashlib.sha256((source/p).read_bytes()).hexdigest() else 'DIFFERENT'
+                          print('PUBLIC_ASSET '+status+' '+p)
+              except Exception as ex:
+                  print('PUBLIC_ASSET HTTP_'+str(getattr(ex,'code',type(ex).__name__))+' '+p)
           wc=[line.strip().removeprefix('export ').split('=',1)[1].strip().strip("'"+'"') for line in os.environ.get('ENV_FILE','').splitlines() if line.strip().removeprefix('export ').startswith('WC_URL=')]
           print('CONFIG_WC_URL_MATCHES_REQUESTED_HOST='+str(len(wc)==1 and urlsplit(wc[0]).hostname==target))
           raw=os.environ.get('FTP_SERVER','').strip()
           uri=urlsplit(raw if '://' in raw else 'ftp://'+raw)
           assert uri.hostname and uri.scheme in ('ftp','ftps') and uri.port in (None,21) and not uri.username and not uri.password and not uri.path.strip('/')
           assert os.environ.get('FTP_USERNAME') and os.environ.get('FTP_PASSWORD')
+          # If the configured FTP endpoint has a mismatched certificate, do not disable
+          # verification or send credentials. An alternate TLS name is accepted only if
+          # it resolves to the same configured server IP and passes full CA verification.
+          import socket, re
+          def addresses(name):
+              try: return {x[4][0] for x in socket.getaddrinfo(name,21,type=socket.SOCK_STREAM)}
+              except OSError: return set()
+          original_addresses=addresses(uri.hostname)
+          tls_name=uri.hostname
+          def tls_probe(name):
+              f=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=12)
+              f.connect(uri.hostname,uri.port or 21)
+              f.host=name
+              try:
+                  f.auth()
+                  return True
+              finally:
+                  f.close()
+          try:
+              tls_probe(uri.hostname)
+              print('CONFIGURED_FTPS_TLS=PASS')
+          except ssl.SSLCertVerificationError as ex:
+              print('CONFIGURED_FTPS_TLS=FAIL code='+str(ex.verify_code))
+              candidates=[]
+              if original_addresses and addresses(target)==original_addresses:
+                  candidates.append(target)
+              # Collect certificate DNS names from unauthenticated TLS handshake.
+              try:
+                  cp=subprocess.run(['openssl','s_client','-starttls','ftp','-connect',uri.hostname+':21','-servername',uri.hostname,'-showcerts'],input=b'',capture_output=True,timeout=15)
+                  cert=re.search(br'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----',cp.stdout,re.S)
+                  if cert:
+                      i=subprocess.run(['openssl','x509','-noout','-ext','subjectAltName'],input=cert.group(),capture_output=True,timeout=5)
+                      for dns in re.findall(r'DNS:([A-Za-z0-9.-]+)',i.stdout.decode(errors='replace')):
+                          if dns not in candidates and dns!=uri.hostname and original_addresses and addresses(dns)==original_addresses:
+                              candidates.append(dns)
+              except Exception: pass
+              for candidate in candidates[:4]:
+                  try:
+                      if tls_probe(candidate):
+                          tls_name=candidate
+                          print('ALTERNATE_FTPS_TLS_NAME_SAME_SERVER=PASS')
+                          break
+                  except Exception: pass
+              if tls_name==uri.hostname:
+                  print('NO_VERIFIED_FTPS_ALTERNATE; NO_CREDENTIALS_SENT')
+                  raise SystemExit(2)
+          except Exception as ex:
+              print('CONFIGURED_FTPS_TLS_PROBE_ERROR='+type(ex).__name__)
+              raise SystemExit(2)
           def connect():
               f=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=20)
               f.connect(uri.hostname,uri.port or 21)
+              f.host=tls_name
               f.auth()
               f.login(os.environ['FTP_USERNAME'],os.environ['FTP_PASSWORD'])
               f.prot_p()
