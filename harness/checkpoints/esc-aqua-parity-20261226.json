@@ -7,7 +7,7 @@
   "repositories": {
     "ngocnhanvo/template-astro": {
       "branch": "master",
-      "sha": "a7b6ddc1803dfcf86e87f460a9a024c8650a2cc6"
+      "sha": "7c277fd0d2ae34e5420c2c21ee604621cfc4fea7"
     },
     "ngocnhanvo/template-php": {
       "branch": "master",
@@ -46,6 +46,14 @@
     {
       "decision": "Exact master baseline regression 51965658150 PASS; Product preview source 51966006663 PASS, PHP admin link 51965942263 PASS; media opaque revision 51966244044 PASS. PHP group1 source e061479b; precise per-media Astro reconciliation dev 20d18177.",
       "reason": "Template Product modified with identical image versions skips Sharp; same URL version bump or missing exact stem forces it, legacy unknown versions conservatively refresh."
+    },
+    {
+      "decision": "Astro dev c6a362df 316 tests PASS; reviewed exact selective port to master 7c277fd0. PHP group1 e061479b. Source regression 51966420457 succeeded after correcting obsolete whole-group force-reload assertions.",
+      "reason": "Verify exact master next. No deploy yet. Group1 uses existing signed epoch refresh and independent Product snapshot/REST discovery."
+    },
+    {
+      "decision": "Local RAG isolated PHP branch bf4d7eb 51966891089 PASS; locale and pre-mkdir guard updated on 271c284cb.",
+      "reason": "Private per-tenant BM25, public exact revision and stage-2 evidence; WordPress REST/SSE actual locale is passed explicitly."
     }
   ],
   "checks": {
@@ -63,5 +71,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Verify source CI for dev 20d18177 and PHP e061479b, port tested Astro preview+media source to master. Then group2 Local RAG+admin AI/MCP/OAuth/WebMCP and group3 commerce. No deploy yet."
+  "next_step": "Poll PHP test branch 271c284cb; port exact green RAG to PHP master; exact source regression. Audit editorial/connector/WebMCP and remaining commerce; use existing approved production pipeline; valid TLS required."
 }
