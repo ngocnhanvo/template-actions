@@ -474,3 +474,5 @@ jobs:
         run: |
           echo "TEMPLATE_DOT_CACHE_SAVE=SKIPPED_UNCHANGED"
           echo "TEMPLATE_NODE_MODULES_CACHE_HIT=${{ steps.node_modules_cache.outputs.cache-hit }}"
+
+# Repeat the same QA to validate the warm exact-lock and fingerprint caches.
