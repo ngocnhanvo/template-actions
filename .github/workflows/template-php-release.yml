@@ -54,6 +54,8 @@ jobs:
           php source-php/wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/seasonal-settings-batch.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/seasonal-scheduler.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/entrypoint-includes.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/items-and-sections.test.php
           php -l source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
           php source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
           test "$(cat source-php/template-unzip-v2.ready)" = 'TEMPLATE_ASTRO_UNZIP_PROTOCOL=2'

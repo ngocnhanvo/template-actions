@@ -17,14 +17,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-astro
-          ref: 39328f0497215a1f53861b678c46a2397ec00b90
+          ref: c4cc744ea6685514cbbd4a95fa104bc81fd6b9e7
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source-astro
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-php
-          ref: 4c308288db6272007a17aead97067679ef133023
+          ref: b73c1563407d73a666f141227d97892d41fe5da1
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source-php
           persist-credentials: false
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-astro
-          ref: 39328f0497215a1f53861b678c46a2397ec00b90
+          ref: c4cc744ea6685514cbbd4a95fa104bc81fd6b9e7
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source-astro
           persist-credentials: false

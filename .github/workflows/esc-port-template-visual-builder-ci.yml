@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-php
-          ref: 4c308288db6272007a17aead97067679ef133023
+          ref: b73c1563407d73a666f141227d97892d41fe5da1
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source-php
           persist-credentials: false
@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        astro_ref: [39328f0497215a1f53861b678c46a2397ec00b90]
+        astro_ref: [c4cc744ea6685514cbbd4a95fa104bc81fd6b9e7]
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
       options: --ipc=host
@@ -88,13 +88,13 @@ jobs:
           ASTRO_SOURCE: source-astro
           PHP_SOURCE: source-php
       - name: Download independent CMS readback
-        if: matrix.astro_ref == '39328f0497215a1f53861b678c46a2397ec00b90'
+        if: matrix.astro_ref == 'c4cc744ea6685514cbbd4a95fa104bc81fd6b9e7'
         uses: actions/download-artifact@v4
         with:
           name: template-visual-builder-disposable-readback
           path: artifacts/visual-builder-source
       - name: Verify saved values in the actual Preview message adapter
-        if: matrix.astro_ref == '39328f0497215a1f53861b678c46a2397ec00b90'
+        if: matrix.astro_ref == 'c4cc744ea6685514cbbd4a95fa104bc81fd6b9e7'
         run: node scripts/template-visual-builder-save-browser.mjs
         env:
           ASTRO_SOURCE: source-astro

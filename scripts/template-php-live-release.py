@@ -27,6 +27,8 @@ FILES = (
     "wp-content/plugins/esc-visual-builder/includes/seasonal-settings-ui.php",
     "wp-content/plugins/esc-visual-builder/includes/seasonal-settings.php",
     "wp-content/plugins/esc-visual-builder/includes/section-visibility.php",
+    "wp-content/plugins/esc-visual-builder/includes/section-order.php",
+    "wp-content/plugins/esc-visual-builder/includes/section-independent.php",
     "wp-content/plugins/esc-visual-builder/includes/site-config.php",
     "wp-content/mu-plugins/esc-agent-admin-history.php",
     "wp-content/mu-plugins/esc-agent/src/Core/Agent.php",
