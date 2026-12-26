@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "source_sha": "6209b64210350cfdf01771eb1d9b0c7ec58282cc",
+  "reason": "Owner approved verified Template parity release to restored WordPress site",
+  "request_id": "20261226T154223Z-php-template-parity",
+  "workflow": "template-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  }
+}
