@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-26",
+  "purpose": "Read-only browser smoke + WordPress Site Health and Build Dashboard after restored Template parity release",
+  "php_run": 51969934804,
+  "astro_run": 51970639860,
+  "php_source": "6209b64210350cfdf01771eb1d9b0c7ec58282cc",
+  "astro_source": "37f1c2a44d1b5283c007bb8ed112eb35f3596d46"
+}
