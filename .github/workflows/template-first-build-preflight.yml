@@ -45,7 +45,7 @@ jobs:
           test "$(git -C source symbolic-ref --short HEAD)" = master
           sha="$(git -C source rev-parse HEAD)"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          test "$sha" = "1f24d9cd6f8b4706d900c944e692a376295f0702"
+          test "$sha" = "b5f1f739fd52221676784e1e3d4f35f97906a919"
           echo "TEMPLATE_DEPLOY_COMMIT=$sha" >> "$GITHUB_ENV"
           python3 - <<'PY'
           import os,re
