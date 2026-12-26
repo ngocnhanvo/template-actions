@@ -39,7 +39,8 @@ jobs:
           php -l source-php/template-image-delta.php
           php source-php/tests/template-image-delta.php
           php source-php/tests/template-static-delta.php
-          php source-php/tests/template-ftps-chunks.test.php
+          php source-php/tests/template-ftps-chunks.test.php | tee "$RUNNER_TEMP/template-ftps-chunk-test.log"
+          grep -q TEMPLATE_FTPS_CHUNK_MERGE_PASS "$RUNNER_TEMP/template-ftps-chunk-test.log"
       - name: Python packaging, compatibility and ZIP roundtrip contracts
         shell: bash
         env:
