@@ -116,6 +116,7 @@ jobs:
           set -euo pipefail
           echo "TEMPLATE_TESTED_ASTRO_SHA=$(git rev-parse HEAD)"
           pnpm test:run
+          if test -f tests/template-product-preview.node.test.mjs; then test -s 'src/pages/preview/product-detail/[slug].astro'; fi
       - name: Verify retired product catalog and SSR
         if: matrix.astro_ref == 'master'
         working-directory: source-astro
