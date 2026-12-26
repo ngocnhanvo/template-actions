@@ -1,7 +1,7 @@
 {
   "version": 1,
   "id": "esc-aqua-parity-20261226",
-  "status": "active",
+  "status": "done",
   "goal": "Port remaining reusable ESC and Aqua features to Template, preserve tenant isolation, demonstrate tests and authorized release.",
   "scope": "Template only: build/media/cache/REST/preview; Local RAG+management AI/MCP/OAuth/WebMCP; commerce UI and safe APIs. No customer data or keys.",
   "repositories": {
@@ -102,6 +102,10 @@
     {
       "decision": "Full Build 51970639860 PASS exact Astro 37f1c2a4, signed unzip SUCCESS, 75s total run; Astro process 10s, FTPS 6s, release target 7 files.",
       "reason": "Empty Template content does not exercise image reuse or shopping functionality. Started combined read-only direct browser QA 51970818096 on actual configured WordPress and frontend origins, no synthetic user data writes."
+    },
+    {
+      "decision": "Combined direct Chromium 51970818096 PASS: desktop+mobile public HTTPS smoke, authenticated WordPress Site Health and Build Trigger Dashboard UI (read-only). Restored bridge disabled and manual browser QA at d881ac7b; checkpoint 51970865813 and bridge check 51970865835 PASS.",
+      "reason": "The previous frontend certificate problem is no longer reproducible on direct GitHub Chromium. Template remains blank; do not manufacture product, orders, or messages for live business QA. MCP/OAuth, WebMCP and editorial assistant retain per-tenant opt-in, no keys copied."
     }
   ],
   "checks": {
@@ -115,7 +119,7 @@
       }
     },
     "staging": {
-      "status": "not_tested"
+      "status": "not_applicable"
     },
     "deployment": {
       "status": "pass",
@@ -127,9 +131,15 @@
       }
     },
     "live": {
-      "status": "not_tested"
+      "status": "pass",
+      "url": "https://github.com/ngocnhanvo/template-actions/actions/runs/51970818096",
+      "summary": "Direct desktop/mobile HTTPS public smoke, configured admin login and Site Health, Build Website dashboard all PASS; no real product/order/LLM operation tested on blank site; optional MCP/OAuth and WebMCP remain opt-in.",
+      "shas": {
+        "ngocnhanvo/template-astro": "37f1c2a44d1b5283c007bb8ed112eb35f3596d46",
+        "ngocnhanvo/template-php": "6209b64210350cfdf01771eb1d9b0c7ec58282cc"
+      }
     }
   },
   "blockers": [],
-  "next_step": "Poll combined read-only QA 51970818096. Verify each smoke, Site Health and Build UI result and exact TLS origin; report deployment separately from feature-specific live tests. Bridge and QA temporary configs restored in next checkpoint commit."
+  "next_step": null
 }
