@@ -138,6 +138,7 @@ jobs:
           test "$(git -C source symbolic-ref --short HEAD)" = master
           sha="$(git -C source rev-parse HEAD)"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          test "$sha" = "37b89029ffe98d1fca8253fa19b0caee086a1e4e"
           echo "TEMPLATE_DEPLOY_COMMIT=$sha" >> "$GITHUB_ENV"
           python3 - <<'PY'
           import os,re
@@ -233,6 +234,7 @@ jobs:
           # Restore verified pnpm store where available; recreate dependencies
           # from the exact lockfile on every run. Cache miss is still safe.
           pnpm install --frozen-lockfile --prefer-offline
+          pnpm run test:run
           printf '%s\n' "$ENV_FILE" > .env
           # Keep original Astro build settings from ENV_FILE and WordPress.
           # Unit tests run separately in non-deploy CI, not in every build.
