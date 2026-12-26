@@ -217,9 +217,27 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          printf '%s\n' "$ENV_FILE" > .env
+          TEMPLATE_FRESH_LIVE_SOURCES="$(python3 ../actions-hub/scripts/template-epoch-cache.py .template-live-epoch.json .cache/template-live-epoch.json)"
+          export TEMPLATE_FRESH_LIVE_SOURCES
+          python3 - <<'PY'
+          import os,re
+          from pathlib import Path
+          refresh=os.environ['TEMPLATE_FRESH_LIVE_SOURCES']=='true'
+          blocked={'TEMPLATE_FRESH_LIVE_SOURCES'} | ({'cacheAll'} if refresh else set())
+          lines=[]
+          for line in os.environ['ENV_FILE'].splitlines():
+              match=re.match(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=', line)
+              if not match or match.group(1) not in blocked:
+                  lines.append(line)
+          if refresh: lines.append('cacheAll=false')
+          lines.append('TEMPLATE_FRESH_LIVE_SOURCES='+os.environ['TEMPLATE_FRESH_LIVE_SOURCES'])
+          Path('.env').write_text('\n'.join(lines)+'\n',encoding='utf-8')
+          PY
+          echo "TEMPLATE_FRESH_LIVE_SOURCES=$TEMPLATE_FRESH_LIVE_SOURCES (reuse existing images)"
           echo "TEMPLATE_BUILD_STAGE=ASTRO_START $(date -u +%FT%TZ)"
           timeout --signal=TERM --kill-after=15s 1200s pnpm run build-git
+          mkdir -p .cache
+          cp .template-live-epoch.json .cache/template-live-epoch.json
           echo "TEMPLATE_BUILD_STAGE=ASTRO_PROCESS_EXIT $(date -u +%FT%TZ)"
       - name: Fingerprint Astro cache after build
         id: astro_cache_after

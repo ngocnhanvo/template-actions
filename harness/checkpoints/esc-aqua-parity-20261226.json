@@ -6,12 +6,12 @@
   "scope": "Template only: build/media/cache/REST/preview; Local RAG+management AI/MCP/OAuth/WebMCP; commerce UI and safe APIs. No customer data or keys.",
   "repositories": {
     "ngocnhanvo/template-astro": {
-      "branch": "github",
-      "sha": "ac609a3fdf1c08984400210e53f658b956caa20e"
+      "branch": "master",
+      "sha": "a7b6ddc1803dfcf86e87f460a9a024c8650a2cc6"
     },
     "ngocnhanvo/template-php": {
       "branch": "master",
-      "sha": "87d34154f0f2d7c0d222d3ebe6baf4500c57e828"
+      "sha": "1a7ea6b67a3ad8ca634e70c33036a7bf6c75c292"
     }
   },
   "decisions": [
@@ -34,6 +34,10 @@
     {
       "decision": "Astro dev 311/311 tests (293 Vitest and 18 Node) PASS at f67365a6, 51964689606. PHP REST index isolated red then green 51965242616 at 5a275534.",
       "reason": "Existing Aqua/Template admin product list optimizer identical; no duplicate port. Authoritative table reconciliation added in ac609a3; verify before release."
+    },
+    {
+      "decision": "ac609a3 dev 312 tests PASS (293 Vitest + 19 Node), signed epoch helper and deploy transport PASS run 51965438247/51965438243. Identical pre-change blobs on master, verified file set applied selectively to master a7b6ddc. Public REST microcache and test on PHP master 1a7ea6b.",
+      "reason": "No production release dispatched; next verify exact master and wire epoch in existing signed workflow."
     }
   ],
   "checks": {
@@ -51,5 +55,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Verify Astro dev ac609a3 and epoch helper test. Port verified group1 files to master, then product preview snapshot and per-media reconciliation; do not deploy until exact master CI passes. Remaining RAG/admin AI/WebMCP and commerce groups pending."
+  "next_step": "Run source regression on master a7b6ddc and PHP 1a7ea6b; continue preview snapshot, media reconciliation, RAG/admin AI/WebMCP and commerce. Existing TLS mismatch needs independent QA."
 }

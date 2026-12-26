@@ -65,6 +65,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "TEMPLATE_TESTED_PHP_SHA=$(git -C source-php rev-parse HEAD)"
+          php -l source-php/wp-content/mu-plugins/template-rest-root-index-cache.php
+          php source-php/tests/template-rest-product-parity.php
           php source-php/tests/template-tenant-isolation.test.php
           php source-php/tests/template-agent-material.test.php
           php source-php/wp-content/mu-plugins/tests/esc-agent-product-spec-regression.php
