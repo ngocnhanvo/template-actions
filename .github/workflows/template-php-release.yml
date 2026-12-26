@@ -33,6 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "TEMPLATE_RELEASED_PHP_SOURCE=$(git -C source-php rev-parse HEAD)"
           php -l source-php/template-image-delta.php
           php -l source-php/template-unzip.php
           php source-php/tests/template-image-delta.php
@@ -59,6 +60,13 @@ jobs:
           php -l source-php/wp-content/mu-plugins/esc-product-media-revisions.php
           php -l source-php/wp-content/mu-plugins/esc-product-preview-snapshot.php
           php source-php/tests/template-local-rag.php
+          php -l source-php/wp-content/mu-plugins/esc-ai-connector.php
+          php -l source-php/wp-content/mu-plugins/esc-ai-oauth.php
+          php -l source-php/wp-content/mu-plugins/template-editorial-ai/actions.php
+          php -l source-php/wp-content/mu-plugins/template-editorial-ai/admin.php
+          php source-php/tests/template-mcp-connector.php
+          php source-php/tests/template-mcp-oauth.php
+          php source-php/tests/template-mcp-disabled.php
           php source-php/tests/template-rest-product-parity.php
           php source-php/tests/template-product-media-revisions.php
           php source-php/tests/template-product-preview-snapshot.php

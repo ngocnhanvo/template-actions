@@ -78,6 +78,14 @@ jobs:
           php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ChatEventStream.php
           php -l source-php/wp-content/mu-plugins/esc-agent.php
           php source-php/tests/template-local-rag.php
+          php -l source-php/wp-content/mu-plugins/esc-ai-connector.php
+          php -l source-php/wp-content/mu-plugins/esc-ai-oauth.php
+          php -l source-php/wp-content/mu-plugins/template-editorial-ai/actions.php
+          php -l source-php/wp-content/mu-plugins/template-editorial-ai/admin.php
+          php source-php/tests/template-mcp-connector.php
+          php source-php/tests/template-mcp-oauth.php
+          php source-php/tests/template-mcp-disabled.php
+          php source-php/tests/template-editorial-ai.test.php
           php source-php/tests/template-tenant-isolation.test.php
           php source-php/tests/template-agent-material.test.php
           php source-php/wp-content/mu-plugins/tests/esc-agent-product-spec-regression.php
