@@ -41,6 +41,7 @@ FILES = (
     "wp-content/mu-plugins/template-rest-root-index-cache.php",
     "wp-content/mu-plugins/esc-product-media-revisions.php",
     "wp-content/mu-plugins/esc-product-preview-snapshot.php",
+    "wp-content/mu-plugins/esc-product-detail-fields.php",
     "wp-content/mu-plugins/esc-agent/src/Core/Agent.php",
     "wp-content/mu-plugins/esc-zz-agent-rag.php",
     "wp-content/mu-plugins/esc-agent/src/Core/ChatEventStream.php",

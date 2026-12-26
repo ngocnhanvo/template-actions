@@ -70,6 +70,8 @@ jobs:
           php source-php/tests/template-rest-product-parity.php
           php source-php/tests/template-product-media-revisions.php
           php source-php/tests/template-product-preview-snapshot.php
+          php -l source-php/wp-content/mu-plugins/esc-product-detail-fields.php
+          php source-php/tests/template-product-detail-fields.php
           php source-php/wp-content/plugins/esc-table/tests/column-schema.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
