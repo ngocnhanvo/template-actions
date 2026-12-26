@@ -90,6 +90,10 @@
     {
       "decision": "Config-only bridge test 51969821035 PASS and NO_DISPATCH_REQUEST. Approved PHP request committed c5e4b16b (single file 20261226T154223Z-php-template-parity).",
       "reason": "No other pipeline changes; bridge must lock exactly one target workflow, then verify released source SHA/readback."
+    },
+    {
+      "decision": "PHP bridge accepted and actual target 51969934804 in progress; PHP syntax and tenant isolation step passed, FTPS SHA readback step ongoing.",
+      "reason": "Do not issue second deployment. Prepared exact per-project read-only browser workflow trigger (26443d2d), using existing shared Playwright suites only, then restore manual configuration after QA."
     }
   ],
   "checks": {
@@ -113,5 +117,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Poll PHP bridge request c5e4b16b, then target workflow; do not issue duplicate. If PHP release succeeds, dispatch Full Build for 37f1c2a4 and immediately after target result restore bridge config disabled sample. Verify valid frontend HTTPS and runtime checks."
+  "next_step": "Poll target PHP run 51969934804 and bridge 51969891498; verify release SHA and FTP readback. Dispatch Full Build once, then read-only QA via single harness/qa/template-parity-acceptance.json push with exact message test: trigger read-only TEMPLATE parity acceptance. Revert both temporary bridge and QA configuration afterwards."
 }
