@@ -1,4 +1,4 @@
-name: Template PHP hosting source readback (READ ONLY)
+name: Template PHP authenticated source readback (READ ONLY)
 on:
   push:
     branches: ['audit/template-php-host-readback-20261226']
@@ -9,11 +9,8 @@ jobs:
   audit:
     if: github.repository == 'ngocnhanvo/template-actions'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-php
@@ -21,196 +18,89 @@ jobs:
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source-php
           persist-credentials: false
-      - name: Compare source bytes using protected FTPS (no hosting writes)
+      - name: Read existing plugin source using WordPress editor without saving
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          ENV_FILE: ${{ secrets.ENV_FILE }}
+          WP_USER: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
         shell: bash
         run: |
           python3 -u - <<'PY'
-          import ast, collections, concurrent.futures, ftplib, hashlib, json, os, pathlib, ssl, subprocess, time
-          from urllib.parse import urlsplit
-          from urllib.request import Request, build_opener, HTTPSHandler, HTTPRedirectHandler
-          target = 'admin-template.thegioihosting.io.vn'
-          root = '/domains/' + target + '/public_html'
-          source = pathlib.Path('source-php')
-          sha = subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip()
-          assert sha == 'b73c1563407d73a666f141227d97892d41fe5da1'
-          print('SOURCE_SHA='+sha, 'TARGET='+target)
-          class NoRedirect(HTTPRedirectHandler):
-              def redirect_request(self,*args,**kwargs): return None
-          client=build_opener(HTTPSHandler(context=ssl.create_default_context()),NoRedirect)
+          import collections, hashlib, os, pathlib, ssl, subprocess
+          from html.parser import HTMLParser
+          from http.cookiejar import CookieJar
+          from urllib.parse import urlencode,urlsplit,urljoin
+          from urllib.request import build_opener,HTTPRedirectHandler,HTTPSHandler,HTTPCookieProcessor,Request
+          host='admin-template.thegioihosting.io.vn'
+          base='https://'+host
+          source=pathlib.Path('source-php')
+          sha=subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip()
+          print('SOURCE_SHA='+sha)
+          assert sha=='b73c1563407d73a666f141227d97892d41fe5da1'
+          if not os.environ.get('WP_USER') or not os.environ.get('WP_PASSWORD'):
+              print('WP_ADMIN_SECRET_MISSING')
+              raise SystemExit(2)
+          class SameOrigin(HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urlsplit(urljoin(req.full_url,newurl))
+                  if not(u.scheme=='https' and u.hostname==host and u.port in (None,443) and not u.username and not u.password): return None
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          jar=CookieJar()
+          client=build_opener(HTTPSHandler(context=ssl.create_default_context()),HTTPCookieProcessor(jar),SameOrigin())
+          def request(path,data=None):
+              req=Request(base+path,data=data,headers={'User-Agent':'Mozilla/5.0 Template source audit','Accept-Encoding':'identity','Cache-Control':'no-cache'})
+              with client.open(req,timeout=20) as res:
+                  if urlsplit(res.geturl()).hostname!=host: raise RuntimeError('Unexpected origin')
+                  return res.read(5*1024*1024).decode('utf-8','strict')
           try:
-              with client.open(Request('https://'+target+'/wp-login.php',headers={'User-Agent':'Template source verification'}),timeout=15) as response:
-                  print('PUBLIC_WP_LOGIN_HTTP='+str(response.status))
-          except Exception as e:
-              print('PUBLIC_WP_LOGIN_RESULT='+str(getattr(e,'code',type(e).__name__)))
-          # Public static assets provide independent readback even if FTP is unavailable.
-          public_paths=[
-              'wp-content/plugins/github-trigger/vcs-build-trigger.js',
-              'wp-content/plugins/esc-table/admin/js/esc-column-schema.js',
-              'wp-content/themes/vibe-code-theme/mce.css',
-              'wp-includes/js/jquery/jquery.min.js',
-              'template-unzip-v2.ready',
-          ]
-          for p in public_paths:
-              if not (source/p).is_file(): continue
-              try:
-                  req=Request('https://'+target+'/'+p+'?source-audit='+sha[:12],headers={'Accept-Encoding':'identity','Cache-Control':'no-cache','User-Agent':'Template source verification'})
-                  with client.open(req,timeout=15) as res:
-                      body=res.read(8*1024*1024)
-                      mime=res.headers.get('Content-Type','')
-                      if res.status!=200 or 'text/html' in mime or body.lstrip()[:20].lower().startswith((b'<!doctype html',b'<html')):
-                          print('PUBLIC_ASSET NOT_SOURCE '+p)
-                      else:
-                          status='MATCH' if hashlib.sha256(body).hexdigest()==hashlib.sha256((source/p).read_bytes()).hexdigest() else 'DIFFERENT'
-                          print('PUBLIC_ASSET '+status+' '+p)
-              except Exception as ex:
-                  print('PUBLIC_ASSET HTTP_'+str(getattr(ex,'code',type(ex).__name__))+' '+p)
-          wc=[line.strip().removeprefix('export ').split('=',1)[1].strip().strip("'"+'"') for line in os.environ.get('ENV_FILE','').splitlines() if line.strip().removeprefix('export ').startswith('WC_URL=')]
-          print('CONFIG_WC_URL_MATCHES_REQUESTED_HOST='+str(len(wc)==1 and urlsplit(wc[0]).hostname==target))
-          raw=os.environ.get('FTP_SERVER','').strip()
-          uri=urlsplit(raw if '://' in raw else 'ftp://'+raw)
-          assert uri.hostname and uri.scheme in ('ftp','ftps') and uri.port in (None,21) and not uri.username and not uri.password and not uri.path.strip('/')
-          assert os.environ.get('FTP_USERNAME') and os.environ.get('FTP_PASSWORD')
-          # If the configured FTP endpoint has a mismatched certificate, do not disable
-          # verification or send credentials. An alternate TLS name is accepted only if
-          # it resolves to the same configured server IP and passes full CA verification.
-          import socket, re
-          def addresses(name):
-              try: return {x[4][0] for x in socket.getaddrinfo(name,21,type=socket.SOCK_STREAM)}
-              except OSError: return set()
-          original_addresses=addresses(uri.hostname)
-          tls_name=uri.hostname
-          def tls_probe(name):
-              f=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=12)
-              f.connect(uri.hostname,uri.port or 21)
-              f.host=name
-              try:
-                  f.auth()
-                  return True
-              finally:
-                  f.close()
-          try:
-              tls_probe(uri.hostname)
-              print('CONFIGURED_FTPS_TLS=PASS')
-          except ssl.SSLCertVerificationError as ex:
-              print('CONFIGURED_FTPS_TLS=FAIL code='+str(ex.verify_code))
-              candidates=[]
-              if original_addresses and addresses(target)==original_addresses:
-                  candidates.append(target)
-              # Collect certificate DNS names from unauthenticated TLS handshake.
-              try:
-                  cp=subprocess.run(['openssl','s_client','-starttls','ftp','-connect',uri.hostname+':21','-servername',uri.hostname,'-showcerts'],input=b'',capture_output=True,timeout=15)
-                  cert=re.search(br'-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----',cp.stdout,re.S)
-                  if cert:
-                      i=subprocess.run(['openssl','x509','-noout','-ext','subjectAltName'],input=cert.group(),capture_output=True,timeout=5)
-                      for dns in re.findall(r'DNS:([A-Za-z0-9.-]+)',i.stdout.decode(errors='replace')):
-                          if dns not in candidates and dns!=uri.hostname and original_addresses and addresses(dns)==original_addresses:
-                              candidates.append(dns)
-              except Exception: pass
-              for candidate in candidates[:4]:
-                  try:
-                      if tls_probe(candidate):
-                          tls_name=candidate
-                          print('ALTERNATE_FTPS_TLS_NAME_SAME_SERVER=PASS')
-                          break
-                  except Exception: pass
-              if tls_name==uri.hostname:
-                  print('NO_VERIFIED_FTPS_ALTERNATE; NO_CREDENTIALS_SENT')
+              login=request('/wp-login.php')
+              if 'name="log"' not in login or 'name="pwd"' not in login:
+                  print('WP_LOGIN_FORM_NOT_VERIFIED')
                   raise SystemExit(2)
+              data=urlencode({'log':os.environ['WP_USER'],'pwd':os.environ['WP_PASSWORD'],'wp-submit':'Log In','redirect_to':base+'/wp-admin/','testcookie':'1'}).encode()
+              request('/wp-login.php',data)
+              if not any(c.name.startswith('wordpress_logged_in_') and (c.domain.lstrip('.')==host or host.endswith('.'+c.domain.lstrip('.'))) for c in jar):
+                  print('WP_AUTHENTICATION_NOT_CONFIRMED')
+                  raise SystemExit(2)
+              print('WP_AUTHENTICATED=PASS')
           except Exception as ex:
-              print('CONFIGURED_FTPS_TLS_PROBE_ERROR='+type(ex).__name__)
+              print('WP_LOGIN_ERROR='+str(getattr(ex,'code',type(ex).__name__)))
               raise SystemExit(2)
-          def connect():
-              f=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=20)
-              f.connect(uri.hostname,uri.port or 21)
-              f.host=tls_name
-              f.auth()
-              f.login(os.environ['FTP_USERNAME'],os.environ['FTP_PASSWORD'])
-              f.prot_p()
-              f.cwd(root)
-              assert f.pwd().rstrip('/')==root
-              return f
-          try:
-              f=connect()
-              f.voidcmd('TYPE I')
-              assert f.size('wp-load.php')>0
-              for d in ('wp-admin','wp-content','wp-includes'):
-                  f.cwd(root+'/'+d)
-                  assert f.pwd().rstrip('/')==root+'/'+d
-              f.quit()
-              print('FTPS_TLS_AND_REQUESTED_WORDPRESS_ROOT=PASS')
-          except Exception as e:
-              print('FTPS_ROOT_CHECK_FAILED='+type(e).__name__+' '+str(e)[:3] if isinstance(e,ftplib.Error) else 'FTPS_ROOT_CHECK_FAILED='+type(e).__name__)
-              raise SystemExit(2)
-          release_ast=ast.parse(pathlib.Path('scripts/template-php-live-release.py').read_text())
-          release=next(ast.literal_eval(n.value) for n in release_ast.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='FILES' for t in n.targets))
-          tracked=subprocess.check_output(['git','-C',str(source),'ls-files','-z']).decode().split('\0')
-          def custom(p):
-              prefixes=('wp-content/mu-plugins/','wp-content/plugins/esc-','wp-content/plugins/github-trigger/','wp-content/themes/vibe-code-theme/')
-              return p.startswith(prefixes) or (not '/' in p and p.startswith('template-')) or p in ('index.php','.htaccess','wp-load.php','wp-includes/version.php')
-          def safe(p):
-              parts=p.split('/')
-              return p and not any(x.lower() in ('tests','test','docs','node_modules','.git','uploads','logs','cache','backups') for x in parts) and not any(x in p.lower() for x in ('wp-config','secret','.env','.sql','.backup','.log')) and not any(c in p for c in '\r\n')
-          primary=list(dict.fromkeys(release))
-          secondary=sorted(set(p for p in tracked if custom(p) and safe(p))-set(primary))
-          print('RELEASE_SCOPE='+str(len(primary))+' OTHER_TRACKED_CUSTOM_SCOPE='+str(len(secondary)))
-          def run_group(paths,label):
-              results={}
-              def lane(subset):
-                  f=None
-                  out=[]
+          class Editor(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True);self.capture=False;self.parts=[];self.found=False;self.selected=None
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='textarea' and (a.get('id')=='newcontent' or a.get('name')=='newcontent'):self.capture=True;self.found=True
+                  if tag=='input' and a.get('name')=='file': self.selected=a.get('value')
+              def handle_endtag(self,tag):
+                  if tag=='textarea':self.capture=False
+              def handle_data(self,d):
+                  if self.capture:self.parts.append(d)
+          groups={
+              'github-trigger/vcs-build-trigger.php': ['vcs-build-trigger.php','vcs-mini-events.php','esc-live-worker.php','esc-live-publish.php','esc-live-fence.php','esc-live-products.php','esc-live-setting.php','esc-live-scope.php','esc-live-spool.php'],
+              'esc-table/esc-table.php':['esc-table.php','includes/esc-column-schema.php','includes/esc-mini-dependency-contracts.php','controllers/controller-admin_ajax.php','models/model-table.php'],
+              'esc-visual-builder/esc-visual-builder.php':['esc-visual-builder.php','includes/item-manager.php','includes/section-independent.php','includes/section-visibility.php','includes/item-section-ui.php','includes/section-order.php']
+          }
+          result={}
+          for plugin,files in groups.items():
+              folder=plugin.split('/')[0]
+              for i,name in enumerate(files):
+                  rel=folder+'/'+name
+                  local=source/('wp-content/plugins/'+rel)
+                  if not local.is_file():continue
                   try:
-                      f=connect()
-                      for p in subset:
-                          local=source/p
-                          if not local.is_file() or local.is_symlink():
-                              out.append((p,'LOCAL_UNAVAILABLE')); continue
-                          digest=hashlib.sha256()
-                          try:
-                              f.retrbinary('RETR '+p,digest.update,blocksize=65536)
-                              status='MATCH' if digest.hexdigest()==hashlib.sha256(local.read_bytes()).hexdigest() else 'DIFFERENT'
-                          except ftplib.error_perm as e:
-                              status='MISSING_OR_DENIED' if str(e).startswith('550') else 'FTP_DENIED'
-                          except Exception:
-                              status='READ_ERROR'
-                              try: f.close()
-                              except Exception: pass
-                              try: f=connect()
-                              except Exception: 
-                                  out.append((p,status)); break
-                          out.append((p,status))
-                  except Exception: pass
-                  finally:
-                      if f is not None:
-                          try: f.quit()
-                          except Exception: f.close()
-                  return out
-              with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-                  for group in pool.map(lane,[paths[i::4] for i in range(4)]):
-                      results.update(group)
-              for p in paths:
-                  status=results.get(p,'NOT_CHECKED')
-                  if status!='MATCH': print(label+' '+status+' '+p)
-                  results[p]=status
-              print(label+'_SUMMARY='+json.dumps(dict(collections.Counter(results.values())),sort_keys=True))
-              return results
-          first=run_group(primary,'RELEASE')
-          # If release scope already differs, it establishes non-parity. Also check custom source
-          # for a useful inventory, without traversing unrelated WordPress core/vendor/user data.
-          second=run_group(secondary,'CUSTOM')
-          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
-              out.write('## Read-only FTPS byte comparison\n')
-              out.write('Source SHA: '+sha+'\n\nTarget: '+target+'\n\n')
-              for group,results in [('Release allowlist',first),('Other tracked custom source',second)]:
-                  out.write('### '+group+'\n'+str(dict(collections.Counter(results.values())))+'\n\n')
-                  for p,s in results.items():
-                      if s!='MATCH': out.write('- '+s+' '+p+'\n')
-          allresults=first|second
-          print('AUDIT_COMPLETE='+str(all(v not in ('READ_ERROR','NOT_CHECKED','FTP_DENIED','LOCAL_UNAVAILABLE') for v in allresults.values())))
-          print('CUSTOM_SOURCE_PARITY='+str(all(v=='MATCH' for v in allresults.values())))
-          print('HOSTING_WRITES=0; NO_DEPLOY; NO_CMS_WRITES')
+                      html=request('/wp-admin/plugin-editor.php?'+urlencode({'file':rel,'plugin':plugin}))
+                      p=Editor();p.feed(html)
+                      if not p.found or p.selected!=rel:
+                          status='EDITOR_UNAVAILABLE'
+                      else:
+                          actual=''.join(p.parts).replace('\r\n','\n').replace('\r','\n')
+                          expect=local.read_text(encoding='utf-8').replace('\r\n','\n').replace('\r','\n')
+                          status='MATCH' if actual==expect or (actual.startswith('\n') and actual[1:]==expect) else 'DIFFERENT'
+                  except Exception as ex:status='HTTP_'+str(getattr(ex,'code',type(ex).__name__))
+                  result[rel]=status
+                  print('PHP_EDITOR '+status+' '+rel)
+                  if i==0 and (status.startswith('HTTP_') or status=='EDITOR_UNAVAILABLE'):break
+          print('PHP_EDITOR_SUMMARY='+str(dict(collections.Counter(result.values()))))
+          print('NO_FILE_SAVES; NO_DEPLOY; NO_BUILD')
           PY
