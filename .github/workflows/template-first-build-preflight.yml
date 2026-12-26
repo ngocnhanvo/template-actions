@@ -1,0 +1,627 @@
+name: Template first Full Build preflight (NO DEPLOY)
+on:
+  push:
+    branches: ['audit/template-php-host-readback-20261226']
+    paths: ['.github/workflows/template-first-build-preflight.yml']
+permissions:
+  contents: read
+concurrency:
+  group: template-first-build-preflight
+  cancel-in-progress: false
+jobs:
+  astro:
+    if: github.repository == 'ngocnhanvo/template-actions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ENV_FILE: ${{ secrets.ENV_FILE }}
+      SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      ZIP_PATH: source/upload/template-astro.zip
+      TEMPLATE_PRODUCTION_SOURCE: master
+      TEMPLATE_DEPLOY_SOURCE_BRANCH: master
+      TEMPLATE_DEPLOY_REQUEST_DOMAIN: template.thegioihosting.io.vn
+    steps:
+      - name: Checkout immutable TEMPLATE deploy scripts
+        uses: actions/checkout@v4
+        with:
+          path: actions-hub
+      - name: Checkout only Astro PRODUCTION branch
+        uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source
+          persist-credentials: false
+      - name: Inspect configured origins, FTPS, WordPress dashboard and CMS (read only)
+        env:
+          WP_USER: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        shell: bash
+        run: |
+          python3 -u - <<'PY'
+          import ftplib, ssl, os, json, re, xml.etree.ElementTree as ET
+          from html.parser import HTMLParser
+          from urllib.parse import urlsplit,urlencode,urljoin
+          from urllib.request import Request,build_opener,HTTPSHandler,HTTPRedirectHandler,HTTPCookieProcessor
+          from http.cookiejar import CookieJar
+          from pathlib import Path
+          host='admin-template.thegioihosting.io.vn'
+          front='template.thegioihosting.io.vn'
+          root='/domains/'+front+'/public_html'
+          vals={}
+          for line in os.environ.get('ENV_FILE','').splitlines():
+              m=re.match(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ENV_FILE" && test -n "$SOURCE_REPO_PAT"
+          test -n "$FTP_SERVER" && test -n "$FTP_USERNAME" && test -n "$FTP_PASSWORD"
+          test "$(git -C source symbolic-ref --short HEAD)" = master
+          sha="$(git -C source rev-parse HEAD)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "TEMPLATE_DEPLOY_COMMIT=$sha" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import os,re
+          from urllib.parse import urlsplit
+          vals={}
+          for line in os.environ['ENV_FILE'].splitlines():
+              m=re.match(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$',line)
+              if m:vals[m[1]]=m[2].strip().strip('"\'')
+          def origin(key):
+              url=urlsplit(vals.get(key,''))
+              if (url.scheme!='https' or not url.hostname or url.username or url.password
+                  or url.port not in (None,443) or url.path not in ('','/')
+                  or url.query or url.fragment):
+                  raise RuntimeError('Invalid HTTPS origin: '+key)
+              return url.hostname, 'https://'+url.hostname
+          wp_host,wp_origin=origin('WC_URL')
+          client_host,client_origin=origin('WC_URL_CLIENT')
+          if wp_host==client_host:
+              raise RuntimeError('WordPress and frontend origins cannot be identical')
+          # Derive the target exclusively from validated WC_URL_CLIENT.
+          target='/domains/'+client_host+'/public_html/'
+          if os.environ.get('TEMPLATE_DEPLOY_REQUEST_DOMAIN')!=client_host:
+              raise RuntimeError('Build trigger domain disagrees with WordPress frontend')
+          # Refuse tenant-private OAuth, session and key material in the public Astro build.
+          if any('OAUTH' in name.upper()
+                 or name.upper().endswith(('_SESSION_KEY', '_SESSION_SECRET', '_CLIENT_SECRET', '_PRIVATE_KEY'))
+                 for name in vals):
+              raise RuntimeError('Private runtime credentials cannot be written into build .env')
+          with open(os.environ['GITHUB_ENV'],'a',encoding='utf8') as out:
+              out.write('TEMPLATE_CLIENT_HOST='+client_host+'\n')
+              out.write('TEMPLATE_CLIENT_ORIGIN='+client_origin+'\n')
+              out.write('TEMPLATE_WP_ORIGIN='+wp_origin+'\n')
+              out.write('ASTRO_FTP_TARGET='+target+'\n')
+              out.write('FTP_ASTRO_DIR='+target+'\n')
+          print('PASS: TEMPLATE master and deployment target derived from WC_URL_CLIENT')
+          PY
+      - name: Refuse application-specific private runtime in reusable Template
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -d source/src/pages/api/auth/google
+      - name: Check signed unzip staging destination before any build or FTP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile actions-hub/scripts/template-remote-unzip.py
+          python3 actions-hub/scripts/template-remote-unzip.py verify
+      - name: Read signed reusable-asset inventory (READ ONLY)
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          # WordPress publishes complete sitemap XML. The Astro build only copies it.
+          # Never read the currently deployed sitemap or its revision here.
+          python3 actions-hub/scripts/template-remote-unzip.py manifest
+      # GitHub-hosted runners are ephemeral: reuse downloaded packages
+      # keyed by the Astro production lockfile. Never cache node_modules or .env.
+      - name: Set up pnpm 9 (without installing project dependencies)
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+          run_install: false
+      - name: Set up Node.js 24 with pnpm store cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: source/pnpm-lock.yaml
+      # Retain Astro's native .cache across fresh runners without Page/section filtering.
+      - name: Restore and update Astro cache
+        uses: actions/cache@v4
+        with:
+          path: source/.cache
+          key: template-prod-dot-cache-v2-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            template-prod-dot-cache-v2-${{ runner.os }}-
+      - name: Build Astro Production (incremental WordPress data cache)
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          # Fresh GitHub runners install lftp on every run. Start that install
+          # alongside pnpm/Astro rather than serializing it after packaging.
+          # Deployment remains blocked until install succeeds and lftp exists.
+          ftps_install_pid=""
+          if ! command -v lftp >/dev/null 2>&1; then
+            (
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq --no-install-recommends lftp
+            ) > "$RUNNER_TEMP/template-lftp-install.log" 2>&1 &
+            ftps_install_pid=$!
+          fi
+          # Restore verified pnpm store where available; recreate dependencies
+          # from the exact lockfile on every run. Cache miss is still safe.
+          pnpm install --frozen-lockfile --prefer-offline
+          printf '%s\n' "$ENV_FILE" > .env
+          # Keep original Astro build settings from ENV_FILE and WordPress.
+          # Unit tests run separately in non-deploy CI, not in every build.
+          pnpm run build-git
+          node --check dist/server/entry.mjs
+          test -s dist/client/index.html
+          test -s dist/server/entry.mjs
+          # Generic SSR entrypoint is mandatory.
+          test -s dist/server/entry.mjs
+          if [[ -n "$ftps_install_pid" ]]; then
+            if ! wait "$ftps_install_pid"; then
+              cat "$RUNNER_TEMP/template-lftp-install.log"
+              echo "::error::Unable to prepare encrypted FTPS client"
+              exit 1
+            fi
+          fi
+          command -v lftp >/dev/null 2>&1 || { echo "::error::Missing encrypted FTPS client"; exit 1; }
+          echo "Build source SHA: $(git rev-parse HEAD) (master)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Package only compiled staging output (strictly no .env)
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          mkdir -p deploy upload
+          # All three root HTML entrypoints and representative _astro CSS/JS
+          # and image assets have been tested by reversible FTPS removal.
+          # Their public URLs continue to return identical content from
+          # the Astro Node runtime client tree. Keep one canonical copy.
+          # Reproducible staging probes: 39211910217, 39212152303,
+          # 39212358489 (CSS/JS/WebP passed), 39212524243 (restored OK).
+          cp -a dist/. deploy/
+          test -s deploy/client/index.html
+          test -s deploy/server/entry.mjs
+          test ! -e deploy/index.html
+          test ! -e deploy/_astro
+          # Apache serves these public metadata files from document-root.
+          # Package WordPress sitemap XML exactly as copied by Astro, with the
+          # frontend origin already set by WordPress.
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          import xml.etree.ElementTree as ET
+
+          root = Path("deploy")
+          origin = os.environ['TEMPLATE_CLIENT_ORIGIN']
+          published = {}
+          for name in ("sitemap.xml", "robots.txt", "llms.txt"):
+              compiled = root / "client" / name
+              if not compiled.is_file():
+                  raise RuntimeError("Missing WordPress SEO artifact: " + name)
+              raw = compiled.read_bytes()
+              if not raw:
+                  raise RuntimeError("Empty WordPress SEO artifact: " + name)
+              published[name] = raw
+
+          try:
+              xmlroot = ET.fromstring(published["sitemap.xml"])
+          except ET.ParseError as e:
+              raise RuntimeError("Invalid WordPress sitemap XML: " + str(e))
+          ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+          if xmlroot.tag != ns + "urlset":
+              raise RuntimeError("Invalid sitemap namespace")
+          urls = []
+          for item in xmlroot.findall(ns + "url"):
+              loc = item.find(ns + "loc")
+              if loc is None or not loc.text:
+                  raise RuntimeError("Missing sitemap loc")
+              value = loc.text.strip()
+              p = urlsplit(value)
+              if p.scheme != "https" or p.netloc != os.environ['TEMPLATE_CLIENT_HOST'] or p.query or p.fragment:
+                  raise RuntimeError("Sitemap loc uses unsafe origin")
+              urls.append(value)
+          if not urls or origin + "/" not in urls or len(urls) != len(set(urls)):
+              raise RuntimeError("Sitemap homepage missing/duplicate")
+
+          for name, data in published.items():
+              (root / name).write_bytes(data)
+          print("PASS: WordPress sitemap XML copied unchanged and SEO files packaged for production")
+          PY
+          echo "$(date +%s)" > deploy/pm2-reload.txt
+          python3 - <<'PY'
+          import json,os
+          sha=os.environ['TEMPLATE_DEPLOY_COMMIT']
+          with open('deploy/template-staging-build.json','w',encoding='utf8') as handle:
+              json.dump({
+                  'branch':'master','commit':sha,'target':os.environ['TEMPLATE_CLIENT_HOST'],
+              },handle)
+          PY
+          test ! -e deploy/.env
+          test -s deploy/server/entry.mjs
+          test -s deploy/client/index.html
+          # Image and public static reuse only remove bytes from the ZIP
+          # after a signed PHP inventory proves both hash and size unchanged.
+          # server/ SSR, index.html and SEO files remain in every release.
+          # PHP restores every reused byte into verified staging BEFORE swap.
+          python3 ../actions-hub/scripts/template-image-delta-package.py
+          python3 ../actions-hub/scripts/template-static-delta-package.py
+          cd deploy
+          zip -q -r ../upload/template-astro.zip .
+          cd ..
+          python3 - <<'PY'
+          import json
+          import os
+          from zipfile import ZipFile
+          with ZipFile('upload/template-astro.zip') as z:
+              names=z.namelist()
+              if '.env' in names or any('private-runtime' in name for name in names):
+                  raise RuntimeError('Refusing archive with private runtime secrets')
+              # No flattened client output must reappear at root.
+              if any(name in names for name in ('index.html','_astro/')):
+                  raise RuntimeError('Duplicate application assets outside client/ are forbidden')
+              for static in ('sitemap.xml','robots.txt','llms.txt'):
+                  if static not in names or ('client/' + static) not in names:
+                      raise RuntimeError('Missing WordPress SEO file: ' + static)
+                  if z.read(static) != z.read('client/' + static):
+                      raise RuntimeError('SEO root/client copies differ: ' + static)
+              if 'template-image-delta.json' in names:
+                  image_delta=json.loads(z.read('template-image-delta.json'))
+                  if image_delta.get('format') != 1 or not isinstance(image_delta.get('reuse'),list) or not isinstance(image_delta.get('files'),dict):
+                      raise RuntimeError('Malformed signed image delta ZIP manifest')
+                  for name in image_delta['reuse']:
+                      if not isinstance(name,str) or 'client/images/'+name in names or name not in image_delta['files']:
+                          raise RuntimeError('Reused image was improperly uploaded')
+              if 'template-static-delta.json' in names:
+                  static_delta=json.loads(z.read('template-static-delta.json'))
+                  if (static_delta.get('format')!=1 or
+                      not isinstance(static_delta.get('reuse'),list) or
+                      not isinstance(static_delta.get('files'),dict)):
+                      raise RuntimeError('Malformed static delta ZIP marker')
+                  for name in static_delta['reuse']:
+                      if (not isinstance(name,str) or name=='index.html' or
+                          'client/'+name in names or name not in static_delta['files']):
+                          raise RuntimeError('Reused static file was improperly uploaded')
+              meta=json.loads(z.read('template-staging-build.json'))
+              if (meta.get('branch')!='master'
+                  or meta.get('commit')!=os.environ['TEMPLATE_DEPLOY_COMMIT']
+                  or meta.get('target')!=os.environ['TEMPLATE_CLIENT_HOST']):
+                  raise RuntimeError('Archive provenance marker mismatch')
+              for required in ('server/entry.mjs','client/index.html','template-staging-build.json'):
+                  if required not in names:raise RuntimeError('Missing staged bundle file: '+required)
+          print('PASS: ZIP contains dev server/client and provenance, no private environment file.')
+          PY
+,line)
+              if m: vals[m[1]]=m[2].strip().strip("'"+'"')
+          def is_origin(k,h):
+              p=urlsplit(vals.get(k,''))
+              return p.scheme=='https' and p.hostname==h and p.port in (None,443) and p.path in ('','/') and not(p.username or p.password or p.query or p.fragment)
+          wp_ok=is_origin('WC_URL',host)
+          client_ok=is_origin('WC_URL_CLIENT',front)
+          print('WC_URL_EXPECTED='+str(wp_ok)+' WC_URL_CLIENT_EXPECTED='+str(client_ok))
+          if not(wp_ok and client_ok): raise SystemExit(2)
+          class SameOrigin(HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  a=urlsplit(req.full_url);b=urlsplit(urljoin(req.full_url,newurl))
+                  if a.hostname!=b.hostname or b.scheme!='https' or b.port not in (None,443) or b.username or b.password:return None
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          jar=CookieJar()
+          client=build_opener(HTTPSHandler(context=ssl.create_default_context()),HTTPCookieProcessor(jar),SameOrigin())
+          def request(url,data=None):
+              req=Request(url,data=data,headers={'User-Agent':'Mozilla/5.0 Template readiness audit','Cache-Control':'no-cache','Accept-Encoding':'identity'})
+              with client.open(req,timeout=15) as res:
+                  return res.status,res.headers,res.read(4*1024*1024)
+          for h,label in ((host,'WORDPRESS'),(front,'FRONTEND')):
+              try:
+                  st,headers,data=request('https://'+h+'/')
+                  print(label+'_HTTP='+str(st))
+              except Exception as e:print(label+'_HTTP='+str(getattr(e,'code',type(e).__name__)))
+          for kind in ('pages','posts'):
+              try:
+                  st,headers,data=request('https://'+host+'/wp-json/wp/v2/'+kind+'?per_page=1&_fields=id')
+                  print('CMS_PUBLISHED_'+kind.upper()+'='+str(headers.get('X-WP-Total','unknown')))
+              except Exception as e: print('CMS_'+kind.upper()+'_STATUS='+str(getattr(e,'code',type(e).__name__)))
+          try:
+              _,_,raw=request('https://'+host+'/wp-json/esc-seo-files/v1/public')
+              d=json.loads(raw);xml=d.get('sitemap',{}).get('xml','')
+              r=ET.fromstring(xml)
+              locs=[x.text for x in r.findall('{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+              print('SEO_SITEMAP_URLS='+str(len(locs))+' HOME='+str('https://'+front+'/' in locs)+' ALL_EXPECTED_ORIGIN='+str(all(urlsplit(x or '').hostname==front for x in locs)))
+              print('SEO_ROBOTS_BYTES='+str(len(str(d.get('robots','')).encode()))+' SEO_LLMS_BYTES='+str(len(str(d.get('llms','')).encode())))
+          except Exception as e:print('SEO_REST_STATUS='+str(getattr(e,'code',type(e).__name__)))
+          raw=os.environ.get('FTP_SERVER','').strip()
+          u=urlsplit(raw if '://' in raw else 'ftp://'+raw)
+          try:
+              assert u.hostname and u.scheme in ('ftp','ftps') and u.port in (None,21) and not u.username and not u.password and not u.path.strip('/')
+              f=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=15)
+              f.connect(u.hostname,u.port or 21);f.auth()
+              print('FTPS_CONFIGURED_HOST_TLS=PASS')
+              f.login(os.environ['FTP_USERNAME'],os.environ['FTP_PASSWORD']);f.prot_p()
+              f.cwd(root);assert f.pwd().rstrip('/')==root
+              print('FTPS_FRONTEND_DOCROOT=PASS')
+              f.quit()
+          except Exception as e:
+              print('FTPS_READINESS=FAIL class='+type(e).__name__+' code='+str(getattr(e,'verify_code',str(e)[:3] if isinstance(e,ftplib.Error) else 'none')))
+          class UI(HTMLParser):
+              def __init__(self): super().__init__();self.buttons={};self.pending=False;self.count=''
+              def handle_starttag(self,t,attrs):
+                  a=dict(attrs);id=a.get('id')
+                  if id in ('vcs-build-btn-main','vcs-force-build'): self.buttons[id]='disabled' not in a
+                  if id=='vcs-pending-count': self.pending=True
+              def handle_data(self,d):
+                  if self.pending:self.count+=d
+              def handle_endtag(self,t):
+                  if self.pending and t=='strong':self.pending=False
+          try:
+              if not(os.environ.get('WP_USER') and os.environ.get('WP_PASSWORD')):raise RuntimeError('no admin credential')
+              _,_,html=request('https://'+host+'/wp-login.php')
+              if b'name="log"' not in html or b'name="pwd"' not in html:raise RuntimeError('login form not recognized')
+              request('https://'+host+'/wp-login.php',urlencode({'log':os.environ['WP_USER'],'pwd':os.environ['WP_PASSWORD'],'wp-submit':'Log In','redirect_to':'https://'+host+'/wp-admin/','testcookie':'1'}).encode())
+              if not any(c.name.startswith('wordpress_logged_in_') for c in jar):raise RuntimeError('no login cookie')
+              _,_,html=request('https://'+host+'/wp-admin/admin.php?page=vcs-build-trigger')
+              text=html.decode('utf-8','replace');p=UI();p.feed(text)
+              print('WORDPRESS_BUILD_DASHBOARD='+str('vcs-build-btn-main' in p.buttons))
+              print('WORDPRESS_BUILD_BTN_ENABLED='+str(p.buttons.get('vcs-build-btn-main'))+' FORCE_BUILD_AVAILABLE='+str(p.buttons.get('vcs-force-build'))+' PENDING_LOGS='+str(p.count.strip() if p.count.strip().isdigit() else 'unknown'))
+              print('WORDPRESS_BUILD_CONFIG_MISSING='+str('Chưa cấu hình GitHub Actions.' in text))
+          except Exception as e:print('WORDPRESS_BUILD_DASHBOARD_ERROR='+str(getattr(e,'code',type(e).__name__)))
+          print('PREFLIGHT_READ_ONLY; NO_TRIGGER; NO_FTP_UPLOAD')
+          PY
+      - name: Verify TEMPLATE production source and configured WordPress/frontend destinations
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ENV_FILE" && test -n "$SOURCE_REPO_PAT"
+          test -n "$FTP_SERVER" && test -n "$FTP_USERNAME" && test -n "$FTP_PASSWORD"
+          test "$(git -C source symbolic-ref --short HEAD)" = master
+          sha="$(git -C source rev-parse HEAD)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "TEMPLATE_DEPLOY_COMMIT=$sha" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import os,re
+          from urllib.parse import urlsplit
+          vals={}
+          for line in os.environ['ENV_FILE'].splitlines():
+              m=re.match(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$',line)
+              if m:vals[m[1]]=m[2].strip().strip('"\'')
+          def origin(key):
+              url=urlsplit(vals.get(key,''))
+              if (url.scheme!='https' or not url.hostname or url.username or url.password
+                  or url.port not in (None,443) or url.path not in ('','/')
+                  or url.query or url.fragment):
+                  raise RuntimeError('Invalid HTTPS origin: '+key)
+              return url.hostname, 'https://'+url.hostname
+          wp_host,wp_origin=origin('WC_URL')
+          client_host,client_origin=origin('WC_URL_CLIENT')
+          if wp_host==client_host:
+              raise RuntimeError('WordPress and frontend origins cannot be identical')
+          # Derive the target exclusively from validated WC_URL_CLIENT.
+          target='/domains/'+client_host+'/public_html/'
+          if os.environ.get('TEMPLATE_DEPLOY_REQUEST_DOMAIN')!=client_host:
+              raise RuntimeError('Build trigger domain disagrees with WordPress frontend')
+          # Refuse tenant-private OAuth, session and key material in the public Astro build.
+          if any('OAUTH' in name.upper()
+                 or name.upper().endswith(('_SESSION_KEY', '_SESSION_SECRET', '_CLIENT_SECRET', '_PRIVATE_KEY'))
+                 for name in vals):
+              raise RuntimeError('Private runtime credentials cannot be written into build .env')
+          with open(os.environ['GITHUB_ENV'],'a',encoding='utf8') as out:
+              out.write('TEMPLATE_CLIENT_HOST='+client_host+'\n')
+              out.write('TEMPLATE_CLIENT_ORIGIN='+client_origin+'\n')
+              out.write('TEMPLATE_WP_ORIGIN='+wp_origin+'\n')
+              out.write('ASTRO_FTP_TARGET='+target+'\n')
+              out.write('FTP_ASTRO_DIR='+target+'\n')
+          print('PASS: TEMPLATE master and deployment target derived from WC_URL_CLIENT')
+          PY
+      - name: Refuse application-specific private runtime in reusable Template
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -d source/src/pages/api/auth/google
+      - name: Check signed unzip staging destination before any build or FTP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile actions-hub/scripts/template-remote-unzip.py
+          python3 actions-hub/scripts/template-remote-unzip.py verify
+      - name: Read signed reusable-asset inventory (READ ONLY)
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          # WordPress publishes complete sitemap XML. The Astro build only copies it.
+          # Never read the currently deployed sitemap or its revision here.
+          python3 actions-hub/scripts/template-remote-unzip.py manifest
+      # GitHub-hosted runners are ephemeral: reuse downloaded packages
+      # keyed by the Astro production lockfile. Never cache node_modules or .env.
+      - name: Set up pnpm 9 (without installing project dependencies)
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+          run_install: false
+      - name: Set up Node.js 24 with pnpm store cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: source/pnpm-lock.yaml
+      # Retain Astro's native .cache across fresh runners without Page/section filtering.
+      - name: Restore and update Astro cache
+        uses: actions/cache@v4
+        with:
+          path: source/.cache
+          key: template-prod-dot-cache-v2-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            template-prod-dot-cache-v2-${{ runner.os }}-
+      - name: Build Astro Production (incremental WordPress data cache)
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          # Fresh GitHub runners install lftp on every run. Start that install
+          # alongside pnpm/Astro rather than serializing it after packaging.
+          # Deployment remains blocked until install succeeds and lftp exists.
+          ftps_install_pid=""
+          if ! command -v lftp >/dev/null 2>&1; then
+            (
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq --no-install-recommends lftp
+            ) > "$RUNNER_TEMP/template-lftp-install.log" 2>&1 &
+            ftps_install_pid=$!
+          fi
+          # Restore verified pnpm store where available; recreate dependencies
+          # from the exact lockfile on every run. Cache miss is still safe.
+          pnpm install --frozen-lockfile --prefer-offline
+          printf '%s\n' "$ENV_FILE" > .env
+          # Keep original Astro build settings from ENV_FILE and WordPress.
+          # Unit tests run separately in non-deploy CI, not in every build.
+          pnpm run build-git
+          node --check dist/server/entry.mjs
+          test -s dist/client/index.html
+          test -s dist/server/entry.mjs
+          # Generic SSR entrypoint is mandatory.
+          test -s dist/server/entry.mjs
+          if [[ -n "$ftps_install_pid" ]]; then
+            if ! wait "$ftps_install_pid"; then
+              cat "$RUNNER_TEMP/template-lftp-install.log"
+              echo "::error::Unable to prepare encrypted FTPS client"
+              exit 1
+            fi
+          fi
+          command -v lftp >/dev/null 2>&1 || { echo "::error::Missing encrypted FTPS client"; exit 1; }
+          echo "Build source SHA: $(git rev-parse HEAD) (master)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Package only compiled staging output (strictly no .env)
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          mkdir -p deploy upload
+          # All three root HTML entrypoints and representative _astro CSS/JS
+          # and image assets have been tested by reversible FTPS removal.
+          # Their public URLs continue to return identical content from
+          # the Astro Node runtime client tree. Keep one canonical copy.
+          # Reproducible staging probes: 39211910217, 39212152303,
+          # 39212358489 (CSS/JS/WebP passed), 39212524243 (restored OK).
+          cp -a dist/. deploy/
+          test -s deploy/client/index.html
+          test -s deploy/server/entry.mjs
+          test ! -e deploy/index.html
+          test ! -e deploy/_astro
+          # Apache serves these public metadata files from document-root.
+          # Package WordPress sitemap XML exactly as copied by Astro, with the
+          # frontend origin already set by WordPress.
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          import xml.etree.ElementTree as ET
+
+          root = Path("deploy")
+          origin = os.environ['TEMPLATE_CLIENT_ORIGIN']
+          published = {}
+          for name in ("sitemap.xml", "robots.txt", "llms.txt"):
+              compiled = root / "client" / name
+              if not compiled.is_file():
+                  raise RuntimeError("Missing WordPress SEO artifact: " + name)
+              raw = compiled.read_bytes()
+              if not raw:
+                  raise RuntimeError("Empty WordPress SEO artifact: " + name)
+              published[name] = raw
+
+          try:
+              xmlroot = ET.fromstring(published["sitemap.xml"])
+          except ET.ParseError as e:
+              raise RuntimeError("Invalid WordPress sitemap XML: " + str(e))
+          ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+          if xmlroot.tag != ns + "urlset":
+              raise RuntimeError("Invalid sitemap namespace")
+          urls = []
+          for item in xmlroot.findall(ns + "url"):
+              loc = item.find(ns + "loc")
+              if loc is None or not loc.text:
+                  raise RuntimeError("Missing sitemap loc")
+              value = loc.text.strip()
+              p = urlsplit(value)
+              if p.scheme != "https" or p.netloc != os.environ['TEMPLATE_CLIENT_HOST'] or p.query or p.fragment:
+                  raise RuntimeError("Sitemap loc uses unsafe origin")
+              urls.append(value)
+          if not urls or origin + "/" not in urls or len(urls) != len(set(urls)):
+              raise RuntimeError("Sitemap homepage missing/duplicate")
+
+          for name, data in published.items():
+              (root / name).write_bytes(data)
+          print("PASS: WordPress sitemap XML copied unchanged and SEO files packaged for production")
+          PY
+          echo "$(date +%s)" > deploy/pm2-reload.txt
+          python3 - <<'PY'
+          import json,os
+          sha=os.environ['TEMPLATE_DEPLOY_COMMIT']
+          with open('deploy/template-staging-build.json','w',encoding='utf8') as handle:
+              json.dump({
+                  'branch':'master','commit':sha,'target':os.environ['TEMPLATE_CLIENT_HOST'],
+              },handle)
+          PY
+          test ! -e deploy/.env
+          test -s deploy/server/entry.mjs
+          test -s deploy/client/index.html
+          # Image and public static reuse only remove bytes from the ZIP
+          # after a signed PHP inventory proves both hash and size unchanged.
+          # server/ SSR, index.html and SEO files remain in every release.
+          # PHP restores every reused byte into verified staging BEFORE swap.
+          python3 ../actions-hub/scripts/template-image-delta-package.py
+          python3 ../actions-hub/scripts/template-static-delta-package.py
+          cd deploy
+          zip -q -r ../upload/template-astro.zip .
+          cd ..
+          python3 - <<'PY'
+          import json
+          import os
+          from zipfile import ZipFile
+          with ZipFile('upload/template-astro.zip') as z:
+              names=z.namelist()
+              if '.env' in names or any('private-runtime' in name for name in names):
+                  raise RuntimeError('Refusing archive with private runtime secrets')
+              # No flattened client output must reappear at root.
+              if any(name in names for name in ('index.html','_astro/')):
+                  raise RuntimeError('Duplicate application assets outside client/ are forbidden')
+              for static in ('sitemap.xml','robots.txt','llms.txt'):
+                  if static not in names or ('client/' + static) not in names:
+                      raise RuntimeError('Missing WordPress SEO file: ' + static)
+                  if z.read(static) != z.read('client/' + static):
+                      raise RuntimeError('SEO root/client copies differ: ' + static)
+              if 'template-image-delta.json' in names:
+                  image_delta=json.loads(z.read('template-image-delta.json'))
+                  if image_delta.get('format') != 1 or not isinstance(image_delta.get('reuse'),list) or not isinstance(image_delta.get('files'),dict):
+                      raise RuntimeError('Malformed signed image delta ZIP manifest')
+                  for name in image_delta['reuse']:
+                      if not isinstance(name,str) or 'client/images/'+name in names or name not in image_delta['files']:
+                          raise RuntimeError('Reused image was improperly uploaded')
+              if 'template-static-delta.json' in names:
+                  static_delta=json.loads(z.read('template-static-delta.json'))
+                  if (static_delta.get('format')!=1 or
+                      not isinstance(static_delta.get('reuse'),list) or
+                      not isinstance(static_delta.get('files'),dict)):
+                      raise RuntimeError('Malformed static delta ZIP marker')
+                  for name in static_delta['reuse']:
+                      if (not isinstance(name,str) or name=='index.html' or
+                          'client/'+name in names or name not in static_delta['files']):
+                          raise RuntimeError('Reused static file was improperly uploaded')
+              meta=json.loads(z.read('template-staging-build.json'))
+              if (meta.get('branch')!='master'
+                  or meta.get('commit')!=os.environ['TEMPLATE_DEPLOY_COMMIT']
+                  or meta.get('target')!=os.environ['TEMPLATE_CLIENT_HOST']):
+                  raise RuntimeError('Archive provenance marker mismatch')
+              for required in ('server/entry.mjs','client/index.html','template-staging-build.json'):
+                  if required not in names:raise RuntimeError('Missing staged bundle file: '+required)
+          print('PASS: ZIP contains dev server/client and provenance, no private environment file.')
+          PY
+      - name: End without upload or activation
+        run: echo 'PREFLIGHT_PACKAGE_READY=PASS; NO_PRODUCTION_DISPATCH; NO_HOSTING_WRITE'
