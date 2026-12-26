@@ -1,0 +1,10 @@
+{
+  "action": "repository_dispatch",
+  "source_sha": "37f1c2a44d1b5283c007bb8ed112eb35f3596d46",
+  "reason": "Owner approved Full Build after verified PHP deployment and exact source regression",
+  "request_id": "20261226T154804Z-astro-template-parity",
+  "event_type": "wp_trigger_build",
+  "client_payload": {
+    "site_domain": "template.thegioihosting.io.vn"
+  }
+}
