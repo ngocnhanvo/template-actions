@@ -36,99 +36,6 @@ jobs:
           token: ${{ secrets.SOURCE_REPO_PAT }}
           path: source
           persist-credentials: false
-      - name: Inspect configured origins, FTPS, WordPress dashboard and CMS (read only)
-        env:
-          WP_USER: ${{ secrets.WP_ADMIN_USERNAME }}
-          WP_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
-        shell: bash
-        run: |
-          python3 -u - <<'PY'
-          import ftplib, ssl, os, json, re, xml.etree.ElementTree as ET
-          from html.parser import HTMLParser
-          from urllib.parse import urlsplit,urlencode,urljoin
-          from urllib.request import Request,build_opener,HTTPSHandler,HTTPRedirectHandler,HTTPCookieProcessor
-          from http.cookiejar import CookieJar
-          from pathlib import Path
-          host='admin-template.thegioihosting.io.vn'
-          front='template.thegioihosting.io.vn'
-          root='/domains/'+front+'/public_html'
-          vals={}
-          for line in os.environ.get('ENV_FILE','').splitlines():
-              m=re.match(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$',line)
-              if m: vals[m[1]]=m[2].strip().strip("'"+'"')
-          def is_origin(k,h):
-              p=urlsplit(vals.get(k,''))
-              return p.scheme=='https' and p.hostname==h and p.port in (None,443) and p.path in ('','/') and not(p.username or p.password or p.query or p.fragment)
-          wp_ok=is_origin('WC_URL',host)
-          client_ok=is_origin('WC_URL_CLIENT',front)
-          print('WC_URL_EXPECTED='+str(wp_ok)+' WC_URL_CLIENT_EXPECTED='+str(client_ok))
-          if not(wp_ok and client_ok): raise SystemExit(2)
-          class SameOrigin(HTTPRedirectHandler):
-              def redirect_request(self,req,fp,code,msg,headers,newurl):
-                  a=urlsplit(req.full_url);b=urlsplit(urljoin(req.full_url,newurl))
-                  if a.hostname!=b.hostname or b.scheme!='https' or b.port not in (None,443) or b.username or b.password:return None
-                  return super().redirect_request(req,fp,code,msg,headers,newurl)
-          jar=CookieJar()
-          client=build_opener(HTTPSHandler(context=ssl.create_default_context()),HTTPCookieProcessor(jar),SameOrigin())
-          def request(url,data=None):
-              req=Request(url,data=data,headers={'User-Agent':'Mozilla/5.0 Template readiness audit','Cache-Control':'no-cache','Accept-Encoding':'identity'})
-              with client.open(req,timeout=15) as res:
-                  return res.status,res.headers,res.read(4*1024*1024)
-          for h,label in ((host,'WORDPRESS'),(front,'FRONTEND')):
-              try:
-                  st,headers,data=request('https://'+h+'/')
-                  print(label+'_HTTP='+str(st))
-              except Exception as e:print(label+'_HTTP='+str(getattr(e,'code',type(e).__name__)))
-          for kind in ('pages','posts'):
-              try:
-                  st,headers,data=request('https://'+host+'/wp-json/wp/v2/'+kind+'?per_page=1&_fields=id')
-                  print('CMS_PUBLISHED_'+kind.upper()+'='+str(headers.get('X-WP-Total','unknown')))
-              except Exception as e: print('CMS_'+kind.upper()+'_STATUS='+str(getattr(e,'code',type(e).__name__)))
-          try:
-              _,_,raw=request('https://'+host+'/wp-json/esc-seo-files/v1/public')
-              d=json.loads(raw);xml=d.get('sitemap',{}).get('xml','')
-              r=ET.fromstring(xml)
-              locs=[x.text for x in r.findall('{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
-              print('SEO_SITEMAP_URLS='+str(len(locs))+' HOME='+str('https://'+front+'/' in locs)+' ALL_EXPECTED_ORIGIN='+str(all(urlsplit(x or '').hostname==front for x in locs)))
-              print('SEO_ROBOTS_BYTES='+str(len(str(d.get('robots','')).encode()))+' SEO_LLMS_BYTES='+str(len(str(d.get('llms','')).encode())))
-          except Exception as e:print('SEO_REST_STATUS='+str(getattr(e,'code',type(e).__name__)))
-          raw=os.environ.get('FTP_SERVER','').strip()
-          u=urlsplit(raw if '://' in raw else 'ftp://'+raw)
-          try:
-              assert u.hostname and u.scheme in ('ftp','ftps') and u.port in (None,21) and not u.username and not u.password and not u.path.strip('/')
-              f=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=15)
-              f.connect(u.hostname,u.port or 21);f.auth()
-              print('FTPS_CONFIGURED_HOST_TLS=PASS')
-              f.login(os.environ['FTP_USERNAME'],os.environ['FTP_PASSWORD']);f.prot_p()
-              f.cwd(root);assert f.pwd().rstrip('/')==root
-              print('FTPS_FRONTEND_DOCROOT=PASS')
-              f.quit()
-          except Exception as e:
-              print('FTPS_READINESS=FAIL class='+type(e).__name__+' code='+str(getattr(e,'verify_code',str(e)[:3] if isinstance(e,ftplib.Error) else 'none')))
-          class UI(HTMLParser):
-              def __init__(self): super().__init__();self.buttons={};self.pending=False;self.count=''
-              def handle_starttag(self,t,attrs):
-                  a=dict(attrs);id=a.get('id')
-                  if id in ('vcs-build-btn-main','vcs-force-build'): self.buttons[id]='disabled' not in a
-                  if id=='vcs-pending-count': self.pending=True
-              def handle_data(self,d):
-                  if self.pending:self.count+=d
-              def handle_endtag(self,t):
-                  if self.pending and t=='strong':self.pending=False
-          try:
-              if not(os.environ.get('WP_USER') and os.environ.get('WP_PASSWORD')):raise RuntimeError('no admin credential')
-              _,_,html=request('https://'+host+'/wp-login.php')
-              if b'name="log"' not in html or b'name="pwd"' not in html:raise RuntimeError('login form not recognized')
-              request('https://'+host+'/wp-login.php',urlencode({'log':os.environ['WP_USER'],'pwd':os.environ['WP_PASSWORD'],'wp-submit':'Log In','redirect_to':'https://'+host+'/wp-admin/','testcookie':'1'}).encode())
-              if not any(c.name.startswith('wordpress_logged_in_') for c in jar):raise RuntimeError('no login cookie')
-              _,_,html=request('https://'+host+'/wp-admin/admin.php?page=vcs-build-trigger')
-              text=html.decode('utf-8','replace');p=UI();p.feed(text)
-              print('WORDPRESS_BUILD_DASHBOARD='+str('vcs-build-btn-main' in p.buttons))
-              print('WORDPRESS_BUILD_BTN_ENABLED='+str(p.buttons.get('vcs-build-btn-main'))+' FORCE_BUILD_AVAILABLE='+str(p.buttons.get('vcs-force-build'))+' PENDING_LOGS='+str(p.count.strip() if p.count.strip().isdigit() else 'unknown'))
-              print('WORDPRESS_BUILD_CONFIG_MISSING='+str('Chưa cấu hình GitHub Actions.' in text))
-          except Exception as e:print('WORDPRESS_BUILD_DASHBOARD_ERROR='+str(getattr(e,'code',type(e).__name__)))
-          print('PREFLIGHT_READ_ONLY; NO_TRIGGER; NO_FTP_UPLOAD')
-          PY
       - name: Verify TEMPLATE production source and configured WordPress/frontend destinations
         shell: bash
         run: |
@@ -138,7 +45,7 @@ jobs:
           test "$(git -C source symbolic-ref --short HEAD)" = master
           sha="$(git -C source rev-parse HEAD)"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          test "$sha" = "37b89029ffe98d1fca8253fa19b0caee086a1e4e"
+          test "$sha" = "1f24d9cd6f8b4706d900c944e692a376295f0702"
           echo "TEMPLATE_DEPLOY_COMMIT=$sha" >> "$GITHUB_ENV"
           python3 - <<'PY'
           import os,re
