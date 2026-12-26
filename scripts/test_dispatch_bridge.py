@@ -93,11 +93,16 @@ class BridgeTests(unittest.TestCase):
             with self.assertRaises(BridgeError):
                 bridge.configured_client_host(text)
 
-    def test_template_sample_is_disabled_by_default(self):
+    def test_template_sample_or_explicit_test_origin(self):
+        self.assertIs(type(self.old_enabled), bool)
         if bridge.CONFIG["actions_repo"] == "ngocnhanvo/template-actions":
-            self.assertFalse(self.old_enabled)
-        else:
-            self.assertIs(type(self.old_enabled), bool)
+            # Template clones ship disabled. An operator-approved temporary release
+            # against the actual restored Template site must name only that site.
+            host = bridge.CONFIG["astro"]["client_payload"]["site_domain"]
+            if self.old_enabled:
+                self.assertEqual(host, "template.thegioihosting.io.vn")
+            else:
+                self.assertEqual(host, "template.example.invalid")
 
     def test_php_contract(self):
         self.assertEqual(valid_request(PHP), PHP)
