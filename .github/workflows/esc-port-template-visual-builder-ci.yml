@@ -106,3 +106,5 @@ jobs:
           name: template-visual-builder-preview-contract-${{ matrix.astro_ref }}
           path: artifacts/visual-builder
           if-no-files-found: ignore
+
+# Re-run the exact pinned source with the dependent Preview module loaded.
