@@ -7,7 +7,7 @@
   "repositories": {
     "ngocnhanvo/template-astro": {
       "branch": "github",
-      "sha": "f67365a6b05fd45ea3544e7c8561d34b47335c75"
+      "sha": "ac609a3fdf1c08984400210e53f658b956caa20e"
     },
     "ngocnhanvo/template-php": {
       "branch": "master",
@@ -30,6 +30,10 @@
     {
       "decision": "Dev image retry and authoritative Product/group repair/category shared compile snapshot committed; offline focused fixtures 9/9 PASS.",
       "reason": "RED confirmed old body/download and preview count failures; keep source isolated on github until full CI. Epoch workflow and PHP optimization still pending."
+    },
+    {
+      "decision": "Astro dev 311/311 tests (293 Vitest and 18 Node) PASS at f67365a6, 51964689606. PHP REST index isolated red then green 51965242616 at 5a275534.",
+      "reason": "Existing Aqua/Template admin product list optimizer identical; no duplicate port. Authoritative table reconciliation added in ac609a3; verify before release."
     }
   ],
   "checks": {
@@ -47,5 +51,5 @@
     }
   },
   "blockers": [],
-  "next_step": "Verify template-source-regression workflow against github f67365a6, then wire authoritative freshness to signed Live Build epoch and port PHP optimizers; do not deploy untested master."
+  "next_step": "Verify Astro dev ac609a3 and epoch helper test. Port verified group1 files to master, then product preview snapshot and per-media reconciliation; do not deploy until exact master CI passes. Remaining RAG/admin AI/WebMCP and commerce groups pending."
 }

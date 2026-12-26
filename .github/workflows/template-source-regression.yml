@@ -5,12 +5,21 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/template-source-regression.yml'
+      - 'scripts/template-epoch-cache.py'
+      - 'tests/template-epoch-cache.test.py'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  epoch-cache:
+    name: Signed Live Build epoch cache invalidation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/template-epoch-cache.test.py
+
   php-source:
     name: PHP tenant isolation and source safety
     runs-on: ubuntu-latest
