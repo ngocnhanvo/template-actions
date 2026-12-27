@@ -171,6 +171,29 @@ jobs:
           test -s src/astro/pages/ProductsSSRPage.astro
           test -s src/lib/wordpress/builderItemAjax.test.ts
           grep -Fq 'data-esc-vb-table-version' 'src/pages/esc-builder/preview/[pageId].astro'
+      - name: Compile page-scoped Mua Vang demo components
+        if: matrix.astro_ref == 'master'
+        working-directory: source-astro
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {createRequire} from 'node:module';
+          import {readFile, readdir} from 'node:fs/promises';
+          const require=createRequire(import.meta.url);
+          const astroRequire=createRequire(require.resolve('astro/package.json'));
+          const {transform}=await import(astroRequire.resolve('@astrojs/compiler'));
+          const dir='src/astro/tablepress';
+          const wrappers=(await readdir(dir)).filter(n=>/^Mua_vang_.*\.astro$/.test(n));
+          if(wrappers.length!==16)throw new Error('Expected 16 registered section renderers');
+          const files=[...wrappers.map(n=>dir+'/'+n),'src/astro/components/MuaVang/Chrome.astro','src/astro/components/MuaVang/Section.astro','src/astro/components/Layout/Layout.astro','src/astro/pages/HomePage.astro'];
+          for(const filename of files){
+            const result=await transform(await readFile(filename,'utf8'),{filename});
+            const errors=result.diagnostics.filter(d=>d.severity===1);
+            if(errors.length)throw new Error(filename+': '+JSON.stringify(errors));
+          }
+          console.log('MUA_VANG_ASTRO_SYNTAX_OK '+files.length);
+          JS
       - name: Verify obsolete contact-bar source is completely removed
         shell: bash
         run: |
