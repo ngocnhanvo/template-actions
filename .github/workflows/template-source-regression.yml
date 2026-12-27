@@ -92,6 +92,15 @@ jobs:
           php source-php/tests/template-agent-material.test.php
           php source-php/wp-content/mu-plugins/tests/esc-agent-product-spec-regression.php
           php source-php/wp-content/mu-plugins/tests/esc-agent-product-compare-regression.php
+          php -l source-php/wp-content/mu-plugins/esc-visual-builder-page-shortcut.php
+          php -l source-php/wp-content/mu-plugins/esc-multilingual-admin.php
+          php source-php/wp-content/mu-plugins/tests/template-builder-page-shortcut-regression.php
+          php source-php/wp-content/mu-plugins/tests/template-product-duplicate-language-regression.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/items-and-sections.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/entrypoint-includes.test.php
           grep -q 'expected_row_hash' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
           grep -q 'item_product_readonly' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
           grep -q 'update-item' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
