@@ -1,7 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {manifest,observe,verifyEditor}=require('./template-editor-acceptance.cjs');
-const fs=require('node:fs');
 const {chromium}=require('playwright');
 const file=require('../tests/template-editor-home-manifest.json');
 const pages=manifest(JSON.stringify(file.pages));
@@ -32,7 +31,23 @@ async function open(page,p,reload=false){
   await page.locator('#user_pass').fill(process.env.WP_ADMIN_PASSWORD);
   await page.locator('#wp-submit').click();
   await page.waitForURL(u=>u.pathname.includes('/wp-admin/'),{timeout:45000});
+  // WordPress core authenticated REST API. Never disable/auth-bypass WAF or permissions.
+  const nonceResponse=await context.request.get(origin+'/wp-admin/admin-ajax.php?action=rest-nonce',{timeout:30000});
+  assert.equal(nonceResponse.status(),200,'REST nonce unavailable');
+  const nonce=(await nonceResponse.text()).trim();
+  assert.match(nonce,/^[0-9a-f]{10}$/i,'invalid REST nonce');
+  const headers={'X-WP-Nonce':nonce};
+  async function readPage(p){
+    const result=await context.request.get(origin+'/wp-json/wp/v2/pages/'+p.id+'?context=edit',{headers,timeout:30000});
+    assert.equal(result.status(),200,'authenticated REST edit context unavailable');
+    const obj=await result.json();
+    assert.equal(obj.id,p.id);
+    assert.equal(obj.status,'publish');
+    assert.equal(typeof obj.content?.raw,'string','no editable content returned');
+    return obj;
+  }
   for(const p of pages){
+    const original=await readPage(p);
     const obs=await open(page,p);
     if(obs.wrappers.length){
       verifyEditor(p.tables,obs);
@@ -68,22 +83,40 @@ async function open(page,p,reload=false){
     }
     verifyEditor(p.tables,await observe(page));
     await checkIdentity(page,p);
-    // Round-trip code/visual before the only published write.
+    // Capture exact native editor serialization, not reconstructed markup.
+    await page.locator('#content-html').click();
+    const html=await page.locator('#content').inputValue();
+    const serialized=await page.evaluate(html=>{
+      const doc=new DOMParser().parseFromString(html,'text/html');
+      const sel='.tablepress-preview-wrap';
+      const wrappers=[...doc.body.querySelectorAll(sel)].map(e=>({
+        tableId:e.getAttribute('data-table-id'),
+        badge:[...e.querySelectorAll('.tablepress-preview-badge')].map(x=>x.textContent).join(' '),
+        nested:!!e.parentElement.closest(sel)||!!e.querySelector(sel),
+        nonEditable:e.classList.contains('mceNonEditable'), image:!!e.querySelector('img')
+      }));
+      doc.body.querySelectorAll(sel).forEach(e=>e.remove());
+      return {ready:true,wrappers,rawText:doc.body.textContent||''};
+    },html);
+    verifyEditor(p.tables,serialized);
+    assert.equal(serialized.rawText.trim(),'');
+    await page.locator('#content-tmce').click();
+    verifyEditor(p.tables,await observe(page));
+    const latest=await readPage(p);
+    assert.equal(latest.content.raw,original.content.raw,'Page changed concurrently; refuse to write');
+    assert.equal(latest.modified_gmt,original.modified_gmt,'Page modified concurrently; refuse to write');
+    // Only update post_content via authenticated WP core; no other fields.
+    const res=await context.request.post(origin+'/wp-json/wp/v2/pages/'+p.id+'?context=edit',{headers,data:{content:html},timeout:60000});
+    console.log('WP_REST_UPDATE_HTTP '+p.id+' '+res.status());
+    assert.equal(res.status(),200,'WordPress REST Save rejected; stop without further writes');
+    const saved=await readPage(p);
+    assert.equal(saved.slug,original.slug);assert.equal(saved.status,original.status);
+    assert.deepEqual(saved.title,original.title);
+    verifyEditor(p.tables,await open(page,p));
     await page.locator('#content-html').click();
     await page.locator('#content-tmce').click();
     verifyEditor(p.tables,await observe(page));
-    const publish=page.locator('#publish');
-    assert.equal(await publish.getAttribute('type'),'submit');
-    assert.ok(await publish.isEnabled(),'Update control disabled');
-    await publish.focus();
-    const responsePromise=page.waitForResponse(res=>res.request().method()==='POST'&&new URL(res.url()).pathname==='/wp-admin/post.php',{timeout:180000});
-    await publish.press('Enter',{timeout:45000});
-    const res=await responsePromise;
-    console.log('WP_UPDATE_HTTP '+p.id+' '+res.status());
-    assert.ok(res.status()>=200&&res.status()<400,'native Save rejected by server: HTTP '+res.status());
-    await page.waitForLoadState('domcontentloaded',{timeout:180000});
-    // Persisted state is authoritative even when a plugin omits the update notice.
-    verifyEditor(p.tables,await open(page,p));
+    verifyEditor(p.tables,await open(page,p,true));
     console.log('NATIVE_REPAIR_VERIFIED '+p.id+' '+p.locale+' '+p.tables.length);
   }
   for(const p of pages)verifyEditor(p.tables,await open(page,p));
