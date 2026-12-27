@@ -1,0 +1,11 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {verifyEditor}=require('../scripts/template-editor-acceptance.cjs');
+const expected=['home_00_vi','home_01_vi'];
+const good={ready:true,wrappers:expected.map(id=>({badge:'[table id='+id+' /]',nested:false,nonEditable:true,image:true})),rawText:''};
+test('native independent previews pass in manifest order',()=>assert.deepEqual(verifyEditor(expected,good),expected));
+test('raw shortcode creation fails even though names are correct',()=>assert.throws(()=>verifyEditor(expected,{ready:true,wrappers:[],rawText:'[table id=home_00_vi /] [table id=home_01_vi /]'}),/raw shortcode/));
+test('raw duplicate outside correct wrappers fails',()=>assert.throws(()=>verifyEditor(expected,{...good,rawText:'[table id=home_01_vi /]'}),/raw shortcode/));
+test('nested preview fails',()=>assert.throws(()=>verifyEditor(expected,{...good,wrappers:[{...good.wrappers[0],nested:true},good.wrappers[1]]}),/independent/));
+test('missing, extra, duplicate, out-of-order and wrong locale fail',()=>{for(const ids of [['home_00_vi'],['home_00_vi','home_01_vi','extra'],['home_00_vi','home_00_vi'],[...expected].reverse(),['home_00_en','home_01_vi']])assert.throws(()=>verifyEditor(expected,{...good,wrappers:ids.map(id=>({badge:'[table id='+id+' /]',nested:false,nonEditable:true,image:true}))}),/exact table order/);});
+test('missing native editor or malformed badge fails',()=>{assert.throws(()=>verifyEditor(expected,{...good,ready:false}),/not ready/);assert.throws(()=>verifyEditor(expected,{...good,wrappers:[{...good.wrappers[0],badge:'[table id=home_00_vi /] [table id=home_01_vi /]'},good.wrappers[1]]}),/one badge/);});
