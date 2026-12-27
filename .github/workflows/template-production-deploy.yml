@@ -296,6 +296,10 @@ jobs:
           node --check dist/server/entry.mjs
           test -s dist/client/index.html
           test -s dist/server/entry.mjs
+          test -s dist/client/data/template-live-mounts.json
+          test -s dist/server/template-live-overlay.mjs
+          node --check dist/server/template-live-overlay.mjs
+          grep -q "template-live-overlay.mjs" dist/server/entry.mjs
           echo "TEMPLATE_BUILD_STAGE=DIST_CHECKS_PASS $(date -u +%FT%TZ)"
           echo "Build source SHA: $(git rev-parse HEAD) (master)" >> "$GITHUB_STEP_SUMMARY"
       - name: Validate built-in Python FTPS upload client
