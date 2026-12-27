@@ -1,9 +1,5 @@
 name: One-time Template home native Insert Code repair
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/template-native-home-repair.yml'
   # One-time approved native serialization via authenticated WP REST; stop on rejection.
   workflow_dispatch:
 permissions:
