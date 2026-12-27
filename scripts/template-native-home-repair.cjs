@@ -76,9 +76,14 @@ async function open(page,p,reload=false){
     assert.equal(await publish.getAttribute('type'),'submit');
     assert.ok(await publish.isEnabled(),'Update control disabled');
     await publish.focus();
+    const responsePromise=page.waitForResponse(res=>res.request().method()==='POST'&&new URL(res.url()).pathname==='/wp-admin/post.php',{timeout:180000});
     await publish.press('Enter',{timeout:45000});
-    await page.locator('#message.updated, #message.notice-success').waitFor({state:'visible',timeout:60000});
-    verifyEditor(p.tables,await open(page,p,true));
+    const res=await responsePromise;
+    console.log('WP_UPDATE_HTTP '+p.id+' '+res.status());
+    assert.ok(res.status()>=200&&res.status()<400,'native Save rejected by server: HTTP '+res.status());
+    await page.waitForLoadState('domcontentloaded',{timeout:180000});
+    // Persisted state is authoritative even when a plugin omits the update notice.
+    verifyEditor(p.tables,await open(page,p));
     console.log('NATIVE_REPAIR_VERIFIED '+p.id+' '+p.locale+' '+p.tables.length);
   }
   for(const p of pages)verifyEditor(p.tables,await open(page,p));
