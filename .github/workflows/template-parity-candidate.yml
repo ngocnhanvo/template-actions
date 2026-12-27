@@ -1,0 +1,47 @@
+name: Template parity candidate PHP red-green (NO DEPLOY)
+on:
+  push:
+    branches: ['qa/template-parity-20261227']
+    paths: ['.github/workflows/template-parity-candidate.yml']
+permissions:
+  contents: read
+jobs:
+  parity:
+    if: github.repository == 'ngocnhanvo/template-actions' && github.ref == 'refs/heads/qa/template-parity-20261227'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 64324848d4b47457234fdfff94c8a169b97bef30
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 1718d9ac507195b079c56192506d7f459fe2bbd7
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: candidate
+          persist-credentials: false
+      - name: Prove both regressions fail on old code and pass on candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline rev-parse HEAD)" = "64324848d4b47457234fdfff94c8a169b97bef30"
+          test "$(git -C candidate rev-parse HEAD)" = "1718d9ac507195b079c56192506d7f459fe2bbd7"
+          for test in template-builder-page-shortcut-regression.php template-product-duplicate-language-regression.php; do
+            path="wp-content/mu-plugins/tests/$test"
+            cp "candidate/$path" "baseline/$path"
+            php -l "candidate/$path"
+            if php "baseline/$path" > "$RUNNER_TEMP/$test.red" 2>&1; then
+              echo "ERROR: regression unexpectedly passed baseline"; exit 1
+            fi
+            cat "$RUNNER_TEMP/$test.red"
+            grep -q '^FAIL: ' "$RUNNER_TEMP/$test.red"
+            php "candidate/$path"
+          done
+          php -l candidate/wp-content/mu-plugins/esc-visual-builder-page-shortcut.php
+          php -l candidate/wp-content/mu-plugins/esc-multilingual-admin.php
+          echo TEMPLATE_PAGE_SHORTCUT_AND_DUPLICATE_RED_GREEN=PASS
