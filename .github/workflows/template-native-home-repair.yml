@@ -1,6 +1,10 @@
 name: One-time Template home native Insert Code repair
 on:
-  # Native Save response and persisted verification; no retry on rejection.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/template-native-home-repair.yml'
+  # One-time approved native serialization via authenticated WP REST; stop on rejection.
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: node --test tests/template-editor-acceptance.test.cjs
       - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
-      - name: Insert only through native WordPress control; verify each page before and after save
+      - name: Insert native WordPress previews and save exact content via authenticated REST
         env:
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
