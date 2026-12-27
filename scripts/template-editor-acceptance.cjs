@@ -7,7 +7,9 @@ function verifyEditor(expected, observed) {
     assert.ok(!w.nested&&w.nonEditable&&w.image,'preview must be independent, native and have image');
     const match=/^\s*\[table\s+id\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s\]]+))\s*\/\]\s*$/.exec(w.badge);
     assert.ok(match,'exactly one badge must identify the native table');
-    return match[1]||match[2]||match[3];
+    const id=match[1]||match[2]||match[3];
+    if(w.tableId!==undefined)assert.equal(w.tableId,id,'wrapper identity must match badge');
+    return id;
   });
   assert.deepEqual(ids,expected,'exact table order/identity must match independent manifest');
   return ids;
@@ -25,16 +27,19 @@ function manifest(raw) {
   return pages;
 }
 async function observe(page) {
+  await page.locator('#wp-content-wrap').getByRole('button',{name:'Insert a ESC Table',exact:true}).waitFor({state:'visible',timeout:45000});
   const iframe=page.frameLocator('#content_ifr');
   await iframe.locator('body').waitFor({state:'visible',timeout:30000});
   return iframe.locator('body').evaluate(body=>{
     const selector='.tablepress-preview-wrap';
-    const wrappers=[...body.querySelectorAll(selector)].map(e=>({
+    const copy=body.cloneNode(true);
+    copy.querySelectorAll('[data-mce-bogus="all"].mce-offscreen-selection').forEach(e=>e.remove());
+    const wrappers=[...copy.querySelectorAll(selector)].map(e=>({
+      tableId:e.getAttribute('data-table-id'),
       badge:[...e.querySelectorAll('.tablepress-preview-badge')].map(x=>x.textContent).join(' '),
       nested:!!e.parentElement.closest(selector)||!!e.querySelector(selector),
       nonEditable:e.classList.contains('mceNonEditable'),image:!!e.querySelector('img')
     }));
-    const copy=body.cloneNode(true);
     copy.querySelectorAll(selector).forEach(e=>e.remove());
     return {ready:body.classList.contains('mce-content-body'),wrappers,rawText:copy.textContent||''};
   });
