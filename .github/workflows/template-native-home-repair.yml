@@ -1,0 +1,35 @@
+name: One-time Template home native Insert Code repair
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/template-native-home-repair.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: template-home-native-repair
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/template-editor-acceptance.test.cjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Insert only through native WordPress control; verify each page before and after save
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: node scripts/template-native-home-repair.cjs
+      - name: Independent read-only gate
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: |
+          export PAGE_MANIFEST="$(node -p 'JSON.stringify(require("./tests/template-editor-home-manifest.json").pages)')"
+          export KNOWLEDGE_SHA="$(node -p 'require("./tests/template-editor-home-manifest.json").knowledge_sha')"
+          node scripts/template-editor-acceptance.cjs
