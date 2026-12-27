@@ -215,7 +215,7 @@ jobs:
         run: |
           set -euo pipefail
           echo '8e63361256ababe3a4695ac674f67529038ac1e5833322236fc461878d6fef31  config/esc-table-style-baseline.json' | sha256sum -c -
-          echo '96ded924d1bbdeac1810a01c546f5b43c78526a4e957dee0b80081c6a5fed4d6  scripts/esc-table-style-contract.mjs' | sha256sum -c -
+          echo '52ae8ab2556481b106cae411ab98b698f10bf14b14574639af74644c912bf93c  scripts/esc-table-style-contract.mjs' | sha256sum -c -
           node --test tests/style-contract.node.mjs
           node scripts/esc-table-style-contract.mjs
 
