@@ -1,4 +1,4 @@
-name: Template parity candidate PHP red-green (NO DEPLOY)
+name: Template parity full candidate CI (NO BUILD OR DEPLOY)
 on:
   push:
     branches: ['qa/template-parity-20261227']
@@ -6,42 +6,258 @@ on:
 permissions:
   contents: read
 jobs:
-  parity:
-    if: github.repository == 'ngocnhanvo/template-actions' && github.ref == 'refs/heads/qa/template-parity-20261227'
+  epoch-cache:
+    name: Signed Live Build epoch cache invalidation
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/template-epoch-cache.test.py
+
+  php-source:
+    name: PHP tenant isolation and source safety
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-php
-          ref: 64324848d4b47457234fdfff94c8a169b97bef30
+          ref: 59d33756d631987a4c7123f2cc40dbf7cad8fdab
           token: ${{ secrets.SOURCE_REPO_PAT }}
-          path: baseline
+          path: source-php
+          persist-credentials: false
+      - name: Validate modified PHP syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l source-php/wp-content/mu-plugins/esc-marketing-settings.php
+          php -l source-php/wp-content/mu-plugins/esc-seo-files.php
+          php -l source-php/wp-content/mu-plugins/esc-product-seo-h1.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Knowledge/ArticleKnowledgeRetriever.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Knowledge/KnowledgeIndex.php
+          php -l source-php/tests/template-tenant-isolation.test.php
+          php -l source-php/tests/template-agent-material.test.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductBrowseFollowUpResolver.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductClassificationResolver.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Skills/ProductDetailSkill.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Skills/ProductCompareSkill.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductSpecExtractor.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ConversationAudit.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/Context.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/LlmRouter.php
+          php -l source-php/wp-content/mu-plugins/esc-agent-admin-history.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/esc-visual-builder.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/change-index.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/text-editor-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/image-editor-ui.php
+          php -l source-php/wp-content/plugins/github-trigger/vcs-build-trigger.php
+          node --check source-php/wp-content/plugins/github-trigger/vcs-build-trigger.js
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Data/ProductMaterialExtractor.php
+      - name: Run isolated reusable source contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "TEMPLATE_TESTED_PHP_SHA=$(git -C source-php rev-parse HEAD)"
+          php -l source-php/wp-content/mu-plugins/template-rest-root-index-cache.php
+          php source-php/tests/template-rest-product-parity.php
+          php -l source-php/wp-content/mu-plugins/esc-product-preview-snapshot.php
+          php -l source-php/wp-content/mu-plugins/esc-product-media-revisions.php
+          php source-php/tests/template-product-preview-snapshot.php
+          php -l source-php/wp-content/mu-plugins/esc-product-detail-fields.php
+          php source-php/tests/template-product-detail-fields.php
+          php source-php/tests/template-product-media-revisions.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/RagIndex.php
+          php -l source-php/wp-content/mu-plugins/esc-zz-agent-rag.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/Agent.php
+          php -l source-php/wp-content/mu-plugins/esc-agent/src/Core/ChatEventStream.php
+          php -l source-php/wp-content/mu-plugins/esc-agent.php
+          php source-php/tests/template-local-rag.php
+          php -l source-php/wp-content/mu-plugins/esc-ai-connector.php
+          php -l source-php/wp-content/mu-plugins/esc-ai-oauth.php
+          php -l source-php/wp-content/mu-plugins/template-editorial-ai/actions.php
+          php -l source-php/wp-content/mu-plugins/template-editorial-ai/admin.php
+          php source-php/tests/template-mcp-connector.php
+          php source-php/tests/template-mcp-oauth.php
+          php source-php/tests/template-mcp-disabled.php
+          php source-php/tests/template-editorial-ai.test.php
+          php source-php/tests/template-tenant-isolation.test.php
+          php source-php/tests/template-agent-material.test.php
+          php source-php/wp-content/mu-plugins/tests/esc-agent-product-spec-regression.php
+          php source-php/wp-content/mu-plugins/tests/esc-agent-product-compare-regression.php
+          php -l source-php/wp-content/mu-plugins/esc-visual-builder-page-shortcut.php
+          php -l source-php/wp-content/mu-plugins/esc-multilingual-admin.php
+          php source-php/wp-content/mu-plugins/tests/template-builder-page-shortcut-regression.php
+          php source-php/wp-content/mu-plugins/tests/template-product-duplicate-language-regression.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/items-and-sections.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/entrypoint-includes.test.php
+          grep -q 'expected_row_hash' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
+          grep -q 'item_product_readonly' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
+          grep -q 'update-item' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
+          php source-php/wp-content/plugins/github-trigger/tests/build-status-portable.test.php
+          test ! -e source-php/wp-content/mu-plugins/esc-agent/src/Core/ProductConstructionKnowledgeResolver.php
+          test ! -e source-php/esc-tool/template.sql.gz
+          test ! -e source-php/esc-tool/template02.sql.gz
+          test ! -e source-php/esc-tool/image.php
+          test ! -e source-php/wp-content/plugins/esc-cocart-integration/esc-cocart-integration.php
+
+  astro-source:
+    name: Astro ${{ matrix.astro_ref }} unit and removed-bar contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - astro_ref: master
+            sha: 085aa68ae2580de7f58cff62a84fdeaeeae83268
+          - astro_ref: github
+            sha: e05ade2716bc525d05748ae5a00aca6cdf7c02e1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: ${{ matrix.sha }}
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-astro
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: source-astro/pnpm-lock.yaml
+      - name: Install Astro dependencies
+        working-directory: source-astro
+        run: pnpm install --frozen-lockfile
+      - name: Run full source unit suite (no Astro build)
+        working-directory: source-astro
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "TEMPLATE_TESTED_ASTRO_SHA=$(git rev-parse HEAD)"
+          pnpm test:run
+          if test -f tests/template-product-preview.node.test.mjs; then test -s 'src/pages/preview/product-detail/[slug].astro'; fi
+      - name: Verify retired product catalog and SSR
+        if: matrix.astro_ref == 'master'
+        working-directory: source-astro
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          test ! -e src/astro/pages/ProductsPage.astro
+          test -s src/astro/pages/ProductsSSRPage.astro
+      - name: Verify obsolete contact-bar source is completely removed
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e source-astro/src/astro/components/Layout/BottomContactBar.astro
+          ! grep -R -E --exclude='*.test.ts' --exclude='*.test.tsx' --exclude='*.test.mjs' 'BottomContactBar|bottom-contact-bar|header-sticky-active|legacyPageHeadings' source-astro/src
+
+  cms-readback-fixture:
+    name: Visual Builder save/readback (isolated WP fixture)
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    outputs:
+      php_sha: ${{ steps.readback.outputs.php_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-php
-          ref: 1718d9ac507195b079c56192506d7f459fe2bbd7
+          ref: 59d33756d631987a4c7123f2cc40dbf7cad8fdab
           token: ${{ secrets.SOURCE_REPO_PAT }}
-          path: candidate
+          path: source-php
           persist-credentials: false
-      - name: Prove both regressions fail on old code and pass on candidate
-        shell: bash
+      - name: Verify real PHP callbacks against disposable CMS doubles
+        id: readback
         run: |
           set -euo pipefail
-          test "$(git -C baseline rev-parse HEAD)" = "64324848d4b47457234fdfff94c8a169b97bef30"
-          test "$(git -C candidate rev-parse HEAD)" = "1718d9ac507195b079c56192506d7f459fe2bbd7"
-          for test in template-builder-page-shortcut-regression.php template-product-duplicate-language-regression.php; do
-            path="wp-content/mu-plugins/tests/$test"
-            cp "candidate/$path" "baseline/$path"
-            php -l "candidate/$path"
-            if php "baseline/$path" > "$RUNNER_TEMP/$test.red" 2>&1; then
-              echo "ERROR: regression unexpectedly passed baseline"; exit 1
-            fi
-            cat "$RUNNER_TEMP/$test.red"
-            grep -q '^FAIL: ' "$RUNNER_TEMP/$test.red"
-            php "candidate/$path"
-          done
-          php -l candidate/wp-content/mu-plugins/esc-visual-builder-page-shortcut.php
-          php -l candidate/wp-content/mu-plugins/esc-multilingual-admin.php
-          echo TEMPLATE_PAGE_SHORTCUT_AND_DUPLICATE_RED_GREEN=PASS
+          mkdir -p artifacts/visual-builder-source
+          php_sha="$(git -C source-php rev-parse HEAD)"
+          printf 'php_sha=%s\n' "$php_sha" >> "$GITHUB_OUTPUT"
+          PHP_SOURCE_SHA="$php_sha" php tests/template-visual-builder-save-readback.php > artifacts/visual-builder-source/readback.json
+          php -r '$e=json_decode(file_get_contents("artifacts/visual-builder-source/readback.json"),true,512,JSON_THROW_ON_ERROR); if (($e["status"] ?? "") !== "PASS") exit(1); echo "TEMPLATE_VB_CMS_SAVE_READBACK=PASS\n";'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: template-visual-builder-disposable-readback
+          path: artifacts/visual-builder-source/readback.json
+          if-no-files-found: error
+  preview-browser:
+    needs: cms-readback-fixture
+    name: Preview browser contract (${{ matrix.astro_ref }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - astro_ref: master
+            sha: 085aa68ae2580de7f58cff62a84fdeaeeae83268
+          - astro_ref: github
+            sha: e05ade2716bc525d05748ae5a00aca6cdf7c02e1
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      options: --ipc=host
+    steps:
+      - name: Checkout approved browser contract
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout Template Astro source (no build)
+        uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: ${{ matrix.sha }}
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-astro
+          persist-credentials: false
+      - name: Checkout Template PHP source (no deployment)
+        uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: ${{ needs.cms-readback-fixture.outputs.php_sha }}
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: source-php
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Restore small npm driver cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: template-vb-playwright-1.64.0-ts-5.8.3-${{ runner.os }}
+      - name: Install matching driver (Chromium preinstalled)
+        run: npm install --prefix .qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund --prefer-offline playwright@1.64.0 typescript@5.8.3
+      - name: Exercise actual preview guards in Chromium
+        run: node scripts/template-visual-builder-browser.mjs
+        env:
+          ASTRO_SOURCE: source-astro
+          PHP_SOURCE: source-php
+      - name: Download independent CMS readback
+        if: matrix.astro_ref == 'master'
+        uses: actions/download-artifact@v4
+        with:
+          name: template-visual-builder-disposable-readback
+          path: artifacts/visual-builder-source
+      - name: Verify saved values in the actual Preview message adapter
+        if: matrix.astro_ref == 'master'
+        run: node scripts/template-visual-builder-save-browser.mjs
+        env:
+          ASTRO_SOURCE: source-astro
+          PHP_SOURCE: source-php
+      - name: Upload synthetic preview evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: template-visual-builder-preview-contract-${{ matrix.astro_ref }}
+          path: artifacts/visual-builder
+          if-no-files-found: ignore
