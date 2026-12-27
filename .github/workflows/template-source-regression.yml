@@ -99,6 +99,13 @@ jobs:
           php source-php/wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/esc-visual-builder.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/item-section-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/image-editor-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/text-editor-ui.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/section-visibility.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/selection-skeleton.portable.test.php
+          node --test source-php/wp-content/plugins/esc-visual-builder/tests/loading-lifecycle.test.cjs
           php source-php/wp-content/plugins/esc-visual-builder/tests/items-and-sections.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/entrypoint-includes.test.php
           grep -q 'expected_row_hash' source-php/wp-content/plugins/esc-visual-builder/includes/item-manager.php
