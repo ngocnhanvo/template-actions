@@ -31,6 +31,10 @@ const compiled = ts.transpileModule(drafts, {
 }).outputText;
 const ajax = await readFile(path.join(astro,'src/lib/wordpress/builderItemAjax.ts'),'utf8');
 const compiledAjax = ts.transpileModule(ajax,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const identity = await readFile(path.join(astro,'src/lib/wordpress/builderTableIdentity.ts'),'utf8');
+const compiledIdentity = ts.transpileModule(identity,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const exactVersion='c'.repeat(64), exactTicket='d'.repeat(64);
+const localizedMarkup='<section data-tablepress-preview="home_09_vi" data-esc-builder-component="home_09" data-esc-builder-source-kind="static" data-esc-builder-section-key="home_09_vi"><article data-esc-builder-row="0" id="localized-vi">VI old</article></section><section data-tablepress-preview="home_09_en" data-esc-builder-component="home_09" data-esc-builder-source-kind="static"><article data-esc-builder-row="0" id="localized-en">EN untouched</article></section>';
 const parentOrigin = 'https://admin.builder.example.test';
 const previewOrigin = 'https://preview.builder.example.test';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jatsAAAAASUVORK5CYII=', 'base64');
@@ -55,7 +59,7 @@ const fixture = '<!doctype html><html class="esc-builder-preview"><head><meta ch
   '<article data-esc-builder-row="0"><span>Card A saved</span><img id="candidate" data-esc-builder-image-row="0" data-esc-builder-image-field="image" src="'+readback.image.before.url+'" alt="Before alt"></article>' +
   '<article data-esc-builder-row="1"><span>Card B</span></article></div></section>' +
   '<section data-tablepress-preview="fixture_readonly" data-esc-builder-dynamic="true">' +
-  '<img id="readonly" data-esc-builder-image-row="0" data-esc-builder-image-field="image" src="'+readback.image.before.url+'" alt="Read only"></section></main>' +
+  '<img id="readonly" data-esc-builder-image-row="0" data-esc-builder-image-field="image" src="'+readback.image.before.url+'" alt="Read only"></section>'+localizedMarkup+'</main>' +
   '<footer><div data-esc-vb-footer-field="tencongty"><strong data-esc-vb-footer-value>Before footer</strong></div></footer></body></html>';
 
 const launch = { headless:true };
@@ -71,6 +75,12 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await context.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
+      if (request.method()==='GET' && url.origin===previewOrigin && url.searchParams.get('item_refresh_table')==='home_09_vi') {
+        assert.equal(url.searchParams.get('sync_tables'),'home_09_vi');
+        assert.equal(url.searchParams.get('ticket'),exactTicket);
+        const body='<span id="esc-vb-ajax-item-data" data-table="home_09_vi" data-version="'+exactVersion+'"></span>'+localizedMarkup.replace('VI old','VI new');
+        return route.fulfill({contentType:'text/html',body,headers:{'X-ESC-Builder-Section-Refresh':'updated','X-ESC-Builder-Sections-Updated':'home_09_vi'}});
+      }
       if (request.method() === 'GET' && url.pathname === '/' && request.resourceType() === 'document') {
         if (url.origin === parentOrigin) return route.fulfill({contentType:'text/html',body:parentFixture});
         if (url.origin === previewOrigin) return route.fulfill({contentType:'text/html',body:fixture});
@@ -85,7 +95,7 @@ try {
     const frame = page.frame({url:previewOrigin+'/'});
     assert(frame, 'Preview iframe did not load');
     await frame.addScriptTag({content:inline});
-    await frame.addScriptTag({content:'(()=>{const ajaxExports={};((exports)=>{'+compiledAjax+'})(ajaxExports);const require=(name)=>{if(name!=="./builderItemAjax")throw new Error("Unexpected fixture module: "+name);return ajaxExports;};const exports={};'+compiled+
+    await frame.addScriptTag({content:'(()=>{const identityExports={};((exports)=>{'+compiledIdentity+'})(identityExports);const ajaxExports={};const require=(name)=>{if(name==="./builderItemAjax")return ajaxExports;if(name==="./builderTableIdentity")return identityExports;throw new Error("Unexpected fixture module: "+name);};((exports)=>{'+compiledAjax+'})(ajaxExports);const exports={};'+compiled+
       ';exports.installBuilderSectionDrafts(document,'+encode(parentOrigin)+
       ',m=>window.parent.postMessage(m,'+encode(parentOrigin)+'));})()'});
     assert.deepEqual(errors,[], 'Preview scripts must initialize without errors');
@@ -142,11 +152,25 @@ try {
     await send({type:'esc-vb-ping',ping:314});
     await ack('esc-vb-pong',{ping:314}); // FIFO barrier between messages, no sleeps
     assert.deepEqual(await rows(),readback.items.ordered.map(item=>item.title));
+    // Real localized preview selection and exact version-bound AJAX refresh (no document navigation).
+    await frame.locator('#localized-vi').click();
+    await ack('esc-vb-item-selected',{tableId:'home_09_vi',row:0,dynamic:false,sectionKey:'home_09_vi'});
+    await send({type:'esc-vb-item-delete-mark',tableId:'home_09_vi',row:0,count:1});
+    await frame.waitForFunction(()=>document.querySelector('#localized-vi').hasAttribute('data-esc-vb-item-delete'));
+    assert.equal(await frame.locator('#localized-en').getAttribute('data-esc-vb-item-delete'),null);
+    await send({type:'esc-vb-item-delete-clear',tableId:'home_09_vi'});
+    await frame.waitForFunction(()=>!document.querySelector('#localized-vi').hasAttribute('data-esc-vb-item-delete'));
+    await frame.evaluate(()=>{window.originalVi=document.querySelector('#localized-vi');window.originalEn=document.querySelector('#localized-en');});
+    await send({type:'esc-vb-refresh-item',tableId:'home_09_vi',row:0,version:exactVersion,ticket:exactTicket,requestId:71});
+    await ack('esc-vb-item-refresh-ack',{tableId:'home_09_vi',row:0,matched:true,requestId:71});
+    assert.equal(await textOf('#localized-vi'),'VI new');
+    assert.equal(await textOf('#localized-en'),'EN untouched');
+    assert.equal(await frame.evaluate(()=>window.originalVi===document.querySelector('#localized-vi')&&window.originalEn===document.querySelector('#localized-en')),true);
     assert.deepEqual(errors,[]);
     assert.deepEqual(unexpected,[]);
     assert.equal(context.pages().length,1);
     assert.equal(frame.url(),previewOrigin+'/');
-    results.push({viewport,header:true,footer:true,imageDraftCancelCommit:true,reorderDraftCancelCommit:true,readonly:true,externalRequests:0});
+    results.push({viewport,header:true,footer:true,imageDraftCancelCommit:true,reorderDraftCancelCommit:true,localizedAjax:true,readonly:true,externalRequests:0});
     await context.close();
   }
   if (!process.env.QA_NO_ARTIFACTS) {
