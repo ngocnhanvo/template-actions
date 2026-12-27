@@ -1,0 +1,22 @@
+name: Template Home EN status-only publication
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: template-home-en-status
+  cancel-in-progress: false
+jobs:
+  publish-en:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Publish only validated Home EN through WordPress core REST
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+        run: node scripts/template-home-en-status.cjs
