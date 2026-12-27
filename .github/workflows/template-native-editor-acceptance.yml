@@ -1,0 +1,65 @@
+name: Native ESC Table Page editor acceptance (READ ONLY)
+on:
+  workflow_dispatch:
+    inputs:
+      page_manifest:
+        description: 'Independent JSON array of Page ID, locale, key, action, ordered tables (required for new Page)'
+        type: string
+        required: true
+      knowledge_sha:
+        description: 'Exact reviewed Knowledge commit SHA'
+        type: string
+        required: true
+  workflow_call:
+    inputs:
+      page_manifest:
+        type: string
+        required: true
+      knowledge_sha:
+        type: string
+        required: true
+    secrets:
+      WP_ADMIN_USERNAME:
+        required: true
+      WP_ADMIN_PASSWORD:
+        required: true
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/template-native-editor-acceptance.yml'
+      - 'scripts/template-editor-acceptance.cjs'
+      - 'tests/template-editor-acceptance.test.cjs'
+      - 'tests/template-editor-home-manifest.json'
+
+permissions:
+  contents: read
+jobs:
+  page-editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify fail-closed decision contract
+        run: node --test tests/template-editor-acceptance.test.cjs
+      - name: Install matching Playwright without browser download
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - name: Verify saved WordPress Page native previews and reload
+        env:
+          WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
+          WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
+          PAGE_MANIFEST: ${{ inputs.page_manifest }}
+          KNOWLEDGE_SHA: ${{ inputs.knowledge_sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -eu
+          if [ "$EVENT_NAME" = push ]; then
+            export PAGE_MANIFEST="$(node -p 'JSON.stringify(require("./tests/template-editor-home-manifest.json").pages)')"
+            export KNOWLEDGE_SHA="$(node -p 'require("./tests/template-editor-home-manifest.json").knowledge_sha')"
+          fi
+          test -n "$PAGE_MANIFEST"
+          test -n "$KNOWLEDGE_SHA"
+          test -n "$WP_ADMIN_USERNAME"
+          test -n "$WP_ADMIN_PASSWORD"
+          node scripts/template-editor-acceptance.cjs
