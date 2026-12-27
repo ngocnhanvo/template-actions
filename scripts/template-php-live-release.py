@@ -63,6 +63,7 @@ FILES = (
     "wp-content/plugins/esc-visual-builder/includes/change-index.php",
     "wp-content/plugins/esc-visual-builder/includes/item-manager.php",
     "wp-content/plugins/esc-visual-builder/includes/item-section-ui.php",
+    "wp-content/plugins/esc-visual-builder/includes/text-editor.php",
     "wp-content/plugins/esc-visual-builder/includes/text-editor-ui.php",
     "wp-content/plugins/esc-visual-builder/includes/image-editor-ui.php",
     "wp-content/themes/vibe-code-theme/inc/tablepress/index.php",
