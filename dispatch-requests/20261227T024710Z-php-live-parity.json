@@ -1,0 +1,11 @@
+{
+  "action": "workflow_dispatch",
+  "source_sha": "64324848d4b47457234fdfff94c8a169b97bef30",
+  "reason": "Owner approved ESC Live Build parity, activate only after verification; staging CI and transport tests passed",
+  "request_id": "20261227T024710Z-php-live-parity",
+  "workflow": "template-php-release.yml",
+  "ref": "main",
+  "inputs": {
+    "confirm": "DEPLOY_PHP"
+  }
+}
