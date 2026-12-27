@@ -152,6 +152,17 @@ jobs:
       - name: Install Astro dependencies
         working-directory: source-astro
         run: pnpm install --frozen-lockfile
+      - name: Enforce ESC Table Tailwind source contract
+        if: matrix.astro_ref == 'master'
+        working-directory: source-astro
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '8e63361256ababe3a4695ac674f67529038ac1e5833322236fc461878d6fef31  config/esc-table-style-baseline.json' | sha256sum -c -
+          echo '96ded924d1bbdeac1810a01c546f5b43c78526a4e957dee0b80081c6a5fed4d6  scripts/esc-table-style-contract.mjs' | sha256sum -c -
+          node --test tests/style-contract.test.mjs
+          node scripts/esc-table-style-contract.mjs
+
       - name: Run full source unit suite (no Astro build)
         working-directory: source-astro
         shell: bash
