@@ -113,9 +113,9 @@ jobs:
       matrix:
         include:
           - astro_ref: master
-            sha: 085aa68ae2580de7f58cff62a84fdeaeeae83268
+            sha: d9adb40580109bfd625d4f0a22174219d116d060
           - astro_ref: github
-            sha: e05ade2716bc525d05748ae5a00aca6cdf7c02e1
+            sha: f5a7f0f7c2c47e96aa133c3d221ce74cf4a6089f
     steps:
       - uses: actions/checkout@v4
         with:
@@ -200,9 +200,9 @@ jobs:
       matrix:
         include:
           - astro_ref: master
-            sha: 085aa68ae2580de7f58cff62a84fdeaeeae83268
+            sha: d9adb40580109bfd625d4f0a22174219d116d060
           - astro_ref: github
-            sha: e05ade2716bc525d05748ae5a00aca6cdf7c02e1
+            sha: f5a7f0f7c2c47e96aa133c3d221ce74cf4a6089f
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble
       options: --ipc=host
