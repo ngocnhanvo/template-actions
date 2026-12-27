@@ -25,7 +25,7 @@ async function open(page,p,reload=false){
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  const context=await browser.newContext();
+  const context=await browser.newContext({viewport:{width:1440,height:1000}});
   const page=await context.newPage();
   await page.goto(origin+'/wp-login.php',{waitUntil:'domcontentloaded'});
   await page.locator('#user_login').fill(process.env.WP_ADMIN_USERNAME);
@@ -72,7 +72,11 @@ async function open(page,p,reload=false){
     await page.locator('#content-html').click();
     await page.locator('#content-tmce').click();
     verifyEditor(p.tables,await observe(page));
-    await page.locator('#publish').click({timeout:45000});
+    const publish=page.locator('#publish');
+    assert.equal(await publish.getAttribute('type'),'submit');
+    assert.ok(await publish.isEnabled(),'Update control disabled');
+    await publish.focus();
+    await publish.press('Enter',{timeout:45000});
     await page.locator('#message.updated, #message.notice-success').waitFor({state:'visible',timeout:60000});
     verifyEditor(p.tables,await open(page,p,true));
     console.log('NATIVE_REPAIR_VERIFIED '+p.id+' '+p.locale+' '+p.tables.length);
