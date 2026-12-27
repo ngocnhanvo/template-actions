@@ -96,6 +96,10 @@ jobs:
           php -l source-php/wp-content/mu-plugins/esc-multilingual-admin.php
           php source-php/wp-content/mu-plugins/tests/template-builder-page-shortcut-regression.php
           php source-php/wp-content/mu-plugins/tests/template-product-duplicate-language-regression.php
+          php -l source-php/wp-content/plugins/esc-visual-builder/includes/site-config.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/auto-discovery.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/site-config.dynamic.test.php
+          php source-php/wp-content/plugins/esc-visual-builder/tests/site-config.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/item-fields-label.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/item-configured-input-types.test.php
           php source-php/wp-content/plugins/esc-visual-builder/tests/section-visibility.test.php
