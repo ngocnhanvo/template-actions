@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/template-native-home-repair.yml'
-  # Retry after verified native insertion; activate Update by keyboard.
+  # Native Save response and persisted verification; no retry on rejection.
   workflow_dispatch:
 permissions:
   contents: read
