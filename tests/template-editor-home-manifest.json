@@ -1,0 +1,53 @@
+{
+  "knowledge_sha": "4729983aea7304ba7db39cc5a70d63d1aa109f87",
+  "pages": [
+    {
+      "id": 82570,
+      "locale": "vi",
+      "key": "home",
+      "action": "HomePage",
+      "tables": [
+        "mua_vang_header_vi",
+        "mua_vang_hero_vi",
+        "mua_vang_trust_vi",
+        "mua_vang_categories_heading_vi",
+        "mua_vang_categories_vi",
+        "mua_vang_products_heading_vi",
+        "mua_vang_products_vi",
+        "mua_vang_intro_vi",
+        "mua_vang_services_heading_vi",
+        "mua_vang_services_vi",
+        "mua_vang_news_heading_vi",
+        "mua_vang_news_vi",
+        "mua_vang_videos_heading_vi",
+        "mua_vang_videos_vi",
+        "mua_vang_contact_vi",
+        "mua_vang_footer_vi"
+      ]
+    },
+    {
+      "id": 82572,
+      "locale": "en",
+      "key": "home",
+      "action": "HomePage",
+      "tables": [
+        "mua_vang_header_en",
+        "mua_vang_hero_en",
+        "mua_vang_trust_en",
+        "mua_vang_categories_heading_en",
+        "mua_vang_categories_en",
+        "mua_vang_products_heading_en",
+        "mua_vang_products_en",
+        "mua_vang_intro_en",
+        "mua_vang_services_heading_en",
+        "mua_vang_services_en",
+        "mua_vang_news_heading_en",
+        "mua_vang_news_en",
+        "mua_vang_videos_heading_en",
+        "mua_vang_videos_en",
+        "mua_vang_contact_en",
+        "mua_vang_footer_en"
+      ]
+    }
+  ]
+}
