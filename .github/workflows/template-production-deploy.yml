@@ -152,10 +152,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: source/.cache
-          key: template-prod-dot-cache-v3-${{ runner.os }}-${{ github.run_id }}
+          key: template-prod-dot-cache-v4-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
-            template-prod-dot-cache-v3-${{ runner.os }}-
-            template-prod-dot-cache-v2-${{ runner.os }}-
+            template-prod-dot-cache-v4-${{ runner.os }}-
 
       - name: Fingerprint restored Astro cache
         id: astro_cache_before
@@ -256,7 +255,7 @@ jobs:
         env:
           PRE_FINGERPRINT: ${{ steps.astro_cache_before.outputs.fingerprint }}
           MATCHED_CACHE_KEY: ${{ steps.astro_cache_restore.outputs.cache-matched-key }}
-          CACHE_V3_PREFIX: template-prod-dot-cache-v3-${{ runner.os }}-
+          CACHE_V4_PREFIX: template-prod-dot-cache-v4-${{ runner.os }}-
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -281,10 +280,10 @@ jobs:
           fingerprint = digest.hexdigest()
           previous = os.environ.get('PRE_FINGERPRINT', '')
           matched = os.environ.get('MATCHED_CACHE_KEY', '')
-          prefix = os.environ.get('CACHE_V3_PREFIX', '')
+          prefix = os.environ.get('CACHE_V4_PREFIX', '')
           unchanged = fingerprint == previous
-          already_v3 = bool(prefix and matched.startswith(prefix))
-          save_required = (not unchanged) or (not already_v3)
+          already_v4 = bool(prefix and matched.startswith(prefix))
+          save_required = (not unchanged) or (not already_v4)
           elapsed = round((time.monotonic() - started) * 1000)
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf8') as out:
               out.write('fingerprint=' + fingerprint + '\n')
@@ -464,13 +463,13 @@ jobs:
           path: source/node_modules
           key: template-prod-node-modules-v1-${{ runner.os }}-${{ runner.arch }}-node24-pnpm9-${{ hashFiles('source/package.json', 'source/pnpm-lock.yaml') }}
 
-      - name: Save Astro cache only when content changed or v3 migration is needed
+      - name: Save Astro cache only when content changed or v4 migration is needed
         if: steps.astro_cache_after.outputs.save_required == 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: source/.cache
-          key: template-prod-dot-cache-v3-${{ runner.os }}-${{ steps.astro_cache_after.outputs.fingerprint }}
+          key: template-prod-dot-cache-v4-${{ runner.os }}-${{ steps.astro_cache_after.outputs.fingerprint }}
 
       - name: Report warm cache reuse
         if: steps.astro_cache_after.outputs.save_required != 'true'
