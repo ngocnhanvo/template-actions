@@ -182,6 +182,10 @@ jobs:
           test -s src/astro/pages/ProductsSSRPage.astro
           test -s src/lib/wordpress/builderItemAjax.test.ts
           grep -Fq 'data-esc-vb-table-version' 'src/pages/esc-builder/preview/[pageId].astro'
+      - name: Verify shared WPInfo and contact renderer integration
+        if: matrix.astro_ref == 'master'
+        working-directory: source-astro
+        run: node --test tests/template-info-contract.node.mjs
       - name: Compile clean-room Mua Vang reference components
         if: matrix.astro_ref == 'master'
         working-directory: source-astro
