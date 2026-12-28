@@ -32,7 +32,9 @@ function is_user_logged_in() { return true; }
 function get_current_user_id() { return 61; }
 function wp_verify_nonce($value,$action) { return $value==='fixture-nonce' && $action==='wp_rest'; }
 function get_transient($key) { return $key==='esc_vb_'.hash('sha256','fixture-ticket') ? ['user_id'=>61] : false; }
-function current_user_can($cap,$id=0) { return ($cap==='edit_theme_options' || $cap==='edit_post') && $id!==902; }
+function current_user_can($cap,$id=0) { return ($cap==='upload_files' || $cap==='edit_theme_options' || $cap==='edit_post') && $id!==902; }
+function user_can($user,$cap,$id=0) { return current_user_can($cap,$id); }
+function wp_get_attachment_image_src($id,$size) { return $id===401?[!empty($GLOBALS['relative_info_media'])?'/wp-content/uploads/new.jpg':'https://admin.builder.example.test/wp-content/uploads/new.jpg',100,100]:false; }
 function get_post($id) { return isset($GLOBALS['posts'][$id]) ? clone $GLOBALS['posts'][$id] : null; }
 function get_post_field($key,$id) { return get_post($id)->$key ?? ''; }
 function get_post_meta($id,$key,$single) { return $GLOBALS['meta'][$id][$key] ?? ''; }
@@ -114,7 +116,7 @@ function request(array $data,string $nonce='fixture-nonce') {
 
 $phpSource = getenv('PHP_SOURCE') ?: 'source-php';
 $dir = $phpSource . '/wp-content/plugins/esc-visual-builder/includes/';
-foreach (['shared-menu.php','shared-footer.php','image-editor.php','item-manager.php'] as $file) require $dir.$file;
+foreach (['shared-menu.php','shared-footer.php','shared-footer-media.php','image-editor.php','item-manager.php'] as $file) require $dir.$file;
 $posts = [];
 foreach ([71=>['Alpha',0,1],72=>['Beta',0,2],73=>['Child of Alpha',71,3],81=>['English only',0,1]] as $id=>$row) {
     $posts[$id]=(object)['ID'=>$id,'post_type'=>'nav_menu_item','post_status'=>'publish','post_title'=>$row[0],
@@ -156,6 +158,27 @@ data(esc_vb_footer_save(request($footerEdit)));
 $footerRead=data(esc_vb_footer_read(request(['field'=>'tencongty'])));
 confirm($footerRead['value']==='After footer' && get_post_meta(902,'tencongty',true)==='English unchanged','Footer independent readback and untouched locale');
 denied(esc_vb_footer_save(request($footerEdit)),'footer_version_conflict');
+$social=data(esc_vb_footer_read(request(['field'=>'facebook'])));
+denied(esc_vb_footer_save(request(['field'=>'facebook','expected_version'=>$social['version'],'value'=>'javascript:alert(1)'])),'footer_url_invalid');
+data(esc_vb_footer_save(request(['field'=>'facebook','expected_version'=>$social['version'],'value'=>'https://facebook.com/fixture'])));
+confirm(get_post_meta(901,'facebook',true)==='https://facebook.com/fixture','Social canonical ACF');
+denied(esc_vb_footer_bct_read(request(['field'=>'unapproved'])),'footer_invalid_field');
+$logo=data(esc_vb_footer_bct_read(request(['field'=>'logo'])));
+data(esc_vb_footer_bct_save(request(['field'=>'logo','expected_version'=>$logo['version'],'media_id'=>401])));
+confirm(get_post_meta(901,'logo',true)===401 && get_post_meta(901,'bocongthuong',true)==='', 'Logo isolated from BCT');
+denied(esc_vb_footer_bct_save(request(['field'=>'logo','expected_version'=>$logo['version'],'media_id'=>401])),'footer_media_version_conflict');
+denied(esc_vb_footer_bct_read(request(['field'=>'logo','page_id'=>42])),'footer_info_denied');
+$snapshot=esc_vb_info_preview_snapshot(41,(object)['ID'=>61]);
+confirm($snapshot['lang']==='vi' && $snapshot['values']['logo']['src']===wp_get_attachment_url(401) && $snapshot['values']['facebook']==='https://facebook.com/fixture','Fresh private Info snapshot');
+confirm(esc_vb_info_preview_snapshot(42,(object)['ID'=>61])===null,'No cross-language unauthorized snapshot');
+$GLOBALS['relative_info_media']=true;
+$relativeLogo=data(esc_vb_footer_bct_read(request(['field'=>'logo'])));
+confirm($relativeLogo['src']==='https://admin.builder.example.test/wp-content/uploads/new.jpg','Relative WordPress image URL must use WordPress origin, not Astro iframe origin');
+$relativeSnapshot=esc_vb_info_preview_snapshot(41,(object)['ID'=>61]);
+confirm($relativeSnapshot['values']['logo']['src']===$relativeLogo['src'],'Relative media snapshot must publish normalized URL');
+$relativeNoop=data(esc_vb_footer_bct_save(request(['field'=>'logo','expected_version'=>$relativeLogo['version'],'media_id'=>401])));
+confirm($relativeNoop['src']===$relativeLogo['src'],'Media save result uses absolute WordPress URL for AJAX preview');
+unset($GLOBALS['relative_info_media']);
 
 $table=['table_id'=>'fixture_gallery'];
 $image=$table+['row'=>0,'field'=>'image'];
