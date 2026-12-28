@@ -7,6 +7,7 @@ on:
       - 'scripts/template-visual-builder-browser.mjs'
       - 'scripts/template-visual-builder-save-browser.mjs'
       - 'tests/template-visual-builder-save-readback.php'
+      - 'scripts/template-info-browser.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -85,6 +86,11 @@ jobs:
           key: template-vb-playwright-1.64.0-ts-5.8.3-${{ runner.os }}
       - name: Install matching driver (Chromium preinstalled)
         run: npm install --prefix .qa --no-save --no-package-lock --ignore-scripts --no-audit --no-fund --prefer-offline playwright@1.64.0 typescript@5.8.3
+      - name: Verify canonical Info bindings and locale isolation
+        if: matrix.astro_ref == 'master'
+        run: |
+          node --test source-astro/src/lib/wordpress/builderInfoBindings.test.mjs
+          node scripts/template-info-browser.mjs
       - name: Exercise actual preview guards in Chromium
         run: node scripts/template-visual-builder-browser.mjs
         env:
