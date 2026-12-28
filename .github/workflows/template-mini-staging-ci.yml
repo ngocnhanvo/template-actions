@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ngocnhanvo/template-php
-          ref: 64324848d4b47457234fdfff94c8a169b97bef30
+          ref: master
           token: ${{ secrets.SOURCE_REPO_PAT }}
           persist-credentials: false
       - run: |
