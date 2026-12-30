@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
+      TEMPLATE_LIVE_JOURNAL_RECOVERY: ${{ github.event.client_payload.live_journal_recovery == true }}
       ENV_FILE: ${{ secrets.ENV_FILE }}
       SOURCE_REPO_PAT: ${{ secrets.SOURCE_REPO_PAT }}
       FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -227,6 +228,7 @@ jobs:
         run: |
           set -euo pipefail
           TEMPLATE_FRESH_LIVE_SOURCES="$(python3 ../actions-hub/scripts/template-epoch-cache.py .template-live-epoch.json .cache/template-live-epoch.json)"
+          if [[ "$TEMPLATE_LIVE_JOURNAL_RECOVERY" == "true" ]]; then TEMPLATE_FRESH_LIVE_SOURCES=true; fi
           export TEMPLATE_FRESH_LIVE_SOURCES
           python3 - <<'PY'
           import os,re

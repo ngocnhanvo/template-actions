@@ -8,6 +8,7 @@ on:
       - 'scripts/template-visual-builder-save-browser.mjs'
       - 'tests/template-visual-builder-save-readback.php'
       - 'scripts/template-info-browser.mjs'
+      - 'scripts/template-page-fields-browser.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +35,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts/visual-builder-source
+          php source-php/wp-content/plugins/esc-visual-builder/tests/page-fields.test.php
+          php source-php/tests/template-mini-events.test.php
           php_sha="$(git -C source-php rev-parse HEAD)"
           printf 'php_sha=%s\n' "$php_sha" >> "$GITHUB_OUTPUT"
           PHP_SOURCE_SHA="$php_sha" php tests/template-visual-builder-save-readback.php > artifacts/visual-builder-source/readback.json
@@ -91,6 +94,11 @@ jobs:
         run: |
           node --test source-astro/src/lib/wordpress/builderInfoBindings.test.mjs
           node scripts/template-info-browser.mjs
+      - name: Verify native Page fields and inert form controls
+        if: matrix.astro_ref == 'master'
+        run: node scripts/template-page-fields-browser.mjs
+        env:
+          ASTRO_SOURCE: source-astro
       - name: Exercise actual preview guards in Chromium
         run: node scripts/template-visual-builder-browser.mjs
         env:
@@ -115,3 +123,22 @@ jobs:
           name: template-visual-builder-preview-contract-${{ matrix.astro_ref }}
           path: artifacts/visual-builder
           if-no-files-found: ignore
+
+  astro-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: master
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run --exclude '**/*.node.test.mjs' --exclude 'src/lib/wordpress/builderInfoBindings.test.mjs'
+      - run: node --test tests/*.node.test.mjs tests/template-live-build.test.mjs src/lib/wordpress/builderInfoBindings.test.mjs
