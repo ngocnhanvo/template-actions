@@ -60,6 +60,8 @@ FILES = (
     "wp-content/plugins/esc-table/classes/class-import.php",
     "wp-content/plugins/esc-table/models/model-table.php",
     "wp-content/plugins/esc-table/views/view-edit.php",
+    "wp-content/plugins/esc-visual-builder/includes/page-fields.php",
+    "wp-content/plugins/esc-visual-builder/includes/page-fields-ui.php",
     "wp-content/plugins/esc-visual-builder/includes/change-index.php",
     "wp-content/plugins/esc-visual-builder/includes/item-manager.php",
     "wp-content/plugins/esc-visual-builder/includes/item-section-ui.php",
