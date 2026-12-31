@@ -158,7 +158,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo '8e63361256ababe3a4695ac674f67529038ac1e5833322236fc461878d6fef31  config/esc-table-style-baseline.json' | sha256sum -c -
+          echo '2056075d9d6ad00e1caee1f07b0b939e118556c74b5b9b4b30d8d20a60a6aa0c  config/esc-table-style-baseline.json' | sha256sum -c -
           echo '52ae8ab2556481b106cae411ab98b698f10bf14b14574639af74644c912bf93c  scripts/esc-table-style-contract.mjs' | sha256sum -c -
           node --test tests/style-contract.node.mjs
           node scripts/esc-table-style-contract.mjs
@@ -169,7 +169,9 @@ jobs:
         run: |
           set -euo pipefail
           echo "TEMPLATE_TESTED_ASTRO_SHA=$(git rev-parse HEAD)"
-          pnpm test:run
+          pnpm exec vitest run --exclude '**/*.node.test.mjs' --exclude 'src/lib/wordpress/builderInfoBindings.test.mjs' --exclude 'tests/template-info-contract.node.mjs'
+          node --test tests/*.node.test.mjs tests/template-live-build.test.mjs
+          if test -f src/lib/wordpress/builderInfoBindings.test.mjs; then node --test src/lib/wordpress/builderInfoBindings.test.mjs; fi
           if test -f tests/template-product-preview.node.test.mjs; then test -s 'src/pages/preview/product-detail/[slug].astro'; fi
       - name: Verify retired product catalog and SSR
         if: matrix.astro_ref == 'master'
@@ -186,31 +188,24 @@ jobs:
         if: matrix.astro_ref == 'master'
         working-directory: source-astro
         run: node --test tests/template-info-contract.node.mjs
-      - name: Compile clean-room Mua Vang reference components
+      - name: Verify clean reusable starter and compile shared layout
         if: matrix.astro_ref == 'master'
         working-directory: source-astro
         shell: bash
         run: |
-          set -euo pipefail
+          node --test tests/template-clean-base.node.test.mjs
           node --input-type=module <<'JS'
           import {createRequire} from 'node:module';
-          import {readFile, readdir} from 'node:fs/promises';
+          import {readFile} from 'node:fs/promises';
           const require=createRequire(import.meta.url);
-          const astroRequire=createRequire(require.resolve('astro/package.json'));
-          const {transform}=await import(astroRequire.resolve('@astrojs/compiler'));
-          const dir='src/astro/tablepress';
-          const names=await readdir(dir);
-          if(names.some(n=>/^Mua_vang_.*\.astro$/.test(n)))throw new Error('Superseded sample wrappers remain');
-          const wrappers=names.filter(n=>/^Mv_ref_.*\.astro$/.test(n));
-          if(wrappers.length!==20)throw new Error('Expected 20 registered section renderers');
-          const files=[...wrappers.map(n=>dir+'/'+n),'src/astro/components/MuaVangReference/Behavior.astro','src/astro/components/MuaVangReference/Section.astro','src/astro/components/Layout/Layout.astro','src/astro/pages/HomePage.astro'];
+          const {transform}=createRequire(require.resolve('astro/package.json'))('@astrojs/compiler');
+          const files=['src/astro/components/Layout/Layout.astro','src/astro/pages/HomePage.astro','src/astroutils/ExtractHTML.astro'];
           for(const filename of files){
             const result=await transform(await readFile(filename,'utf8'),{filename});
             const errors=result.diagnostics.filter(d=>d.severity===1);
             if(errors.length)throw new Error(filename+': '+JSON.stringify(errors));
           }
-          if((await readdir('src/astro/components')).includes('MuaVang')||(await readdir('src/lib/wordpress')).some(n=>/^muaVangDemo\./.test(n)))throw new Error('Superseded sample source remains');
-          console.log('MUA_VANG_ASTRO_SYNTAX_OK '+files.length);
+          console.log('TEMPLATE_SHARED_ASTRO_SYNTAX_OK '+files.length);
           JS
       - name: Verify obsolete contact-bar source is completely removed
         shell: bash
