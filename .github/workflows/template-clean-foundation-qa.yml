@@ -1,0 +1,97 @@
+name: Template clean foundation source QA
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/template-clean-foundation-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: template-clean-foundation-source-qa
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-astro
+          ref: e3774a4bfcd7cedc2df14ed15770ad99bb6adf9c
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: astro
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ngocnhanvo/template-php
+          ref: 72ddf076d78dc518163d203a4c156e462e19e0f7
+          token: ${{ secrets.SOURCE_REPO_PAT }}
+          path: php
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: orchestration
+          persist-credentials: false
+      - name: Source inventory and release workflow safety
+        run: |
+          python3 - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          pattern=re.compile(r'MuaVangReference|MuaVangDemo|Mv_ref_|mvReference|mv-reference|muavang\.com|muavang\.ap\.vn|bachthao\.com',re.I)
+          for label in ['astro','php','orchestration']:
+              root=Path(label)
+              tracked=subprocess.check_output(['git','-C',label,'ls-files','-z'],text=True).split('\0')
+              print('REPO',label,'SHA',subprocess.check_output(['git','-C',label,'rev-parse','HEAD'],text=True).strip())
+              hits=[]
+              for name in tracked:
+                  if not name: continue
+                  f=root/name
+                  if pattern.search(name): print('NAME',label,name)
+                  if name.startswith('.github/workflows/'):
+                      if label=='astro': print('SOURCE_WORKFLOW',name)
+                      if label=='orchestration':
+                          print('ORCHESTRATOR_WORKFLOW',name)
+                  if label=='php' and not name.startswith(('wp-content/mu-plugins/','wp-content/plugins/esc-visual-builder/','wp-content/plugins/github-trigger/','wp-content/themes/','wp-content/uploads/','docs/','tests/')):continue
+                  if not f.is_file() or f.stat().st_size>2_000_000 or f.suffix.lower() not in ('.astro','.ts','.tsx','.js','.mjs','.cjs','.css','.json','.php','.md','.yml','.yaml','.html'): continue
+                  try: val=f.read_text()
+                  except UnicodeError: continue
+                  if pattern.search(val): hits.append(name)
+              for name in hits: print('REFERENCE',label,name)
+              if label=='astro':
+                  runtime=[n for n in hits if n.startswith(('src/','public/','config/'))]
+                  assert not runtime, runtime
+          PY
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install locked dependencies
+        working-directory: astro
+        run: pnpm install --frozen-lockfile
+      - name: Verify all reusable Vitest contracts
+        working-directory: astro
+        run: pnpm exec vitest run --exclude '**/*.node.test.mjs' --exclude 'src/lib/wordpress/builderInfoBindings.test.mjs' --exclude 'tests/template-info-contract.node.mjs'
+      - name: Verify reusable Node contracts and style gate
+        working-directory: astro
+        run: |
+          node --test tests/*.node.test.mjs tests/template-live-build.test.mjs src/lib/wordpress/builderInfoBindings.test.mjs tests/template-info-contract.node.mjs tests/style-contract.node.mjs
+          node scripts/esc-table-style-contract.mjs
+      - name: Compile changed Astro components
+        working-directory: astro
+        run: |
+          node --input-type=module <<'JS'
+          import { createRequire } from 'node:module';
+          import { readFileSync } from 'node:fs';
+          const req=createRequire(import.meta.url);
+          const {transform}=createRequire(req.resolve('astro/package.json'))('@astrojs/compiler');
+          for(const file of ['src/astro/components/Layout/Layout.astro','src/astro/pages/HomePage.astro','src/astroutils/ExtractHTML.astro']){
+            const result=await transform(readFileSync(file,'utf8'),{filename:file});
+            const bad=result.diagnostics.filter(d=>d.severity===1);
+            if(bad.length) throw new Error(JSON.stringify(bad));
+            console.log('COMPILE PASS',file);
+          }
+          JS
