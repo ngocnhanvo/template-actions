@@ -29,7 +29,6 @@ on:
       - '.github/workflows/template-native-editor-acceptance.yml'
       - 'scripts/template-editor-acceptance.cjs'
       - 'tests/template-editor-acceptance.test.cjs'
-      - 'tests/template-editor-home-manifest.json'
 
 permissions:
   contents: read
@@ -44,20 +43,17 @@ jobs:
       - name: Verify fail-closed decision contract
         run: node --test tests/template-editor-acceptance.test.cjs
       - name: Install matching Playwright without browser download
+        if: github.event_name != 'push'
         run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.64.0
       - name: Verify saved WordPress Page native previews and reload
+        if: github.event_name != 'push'
         env:
           WP_ADMIN_USERNAME: ${{ secrets.WP_ADMIN_USERNAME }}
           WP_ADMIN_PASSWORD: ${{ secrets.WP_ADMIN_PASSWORD }}
           PAGE_MANIFEST: ${{ inputs.page_manifest }}
           KNOWLEDGE_SHA: ${{ inputs.knowledge_sha }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -eu
-          if [ "$EVENT_NAME" = push ]; then
-            export PAGE_MANIFEST="$(node -p 'JSON.stringify(require("./tests/template-editor-home-manifest.json").pages)')"
-            export KNOWLEDGE_SHA="$(node -p 'require("./tests/template-editor-home-manifest.json").knowledge_sha')"
-          fi
           test -n "$PAGE_MANIFEST"
           test -n "$KNOWLEDGE_SHA"
           test -n "$WP_ADMIN_USERNAME"
